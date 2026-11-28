@@ -304,6 +304,34 @@ struct RangeParserTests {
         }
     }
 
+    @Suite("explicit ranges — a weekday start is the latest one on or before the end")
+    struct ExplicitRangeWeekdays {
+        /// Wednesday, November 4, 2026 at noon.
+        func nov4() throws -> Date {
+            try day(2026, 11, 4, hour: 12)
+        }
+
+        @Test("'monday to friday' said on a Wednesday starts two days ago")
+        func mondayToFridayStart() throws {
+            #expect(try parseRange("monday to friday", now: nov4()).start == day(2026, 11, 2))
+        }
+
+        @Test("'monday to friday' said on a Wednesday ends two days from now")
+        func mondayToFridayEnd() throws {
+            #expect(try sameDay(parseRange("monday to friday", now: nov4()).end, day(2026, 11, 6)))
+        }
+
+        @Test("a weekday start that is also the end's weekday starts on the end's day")
+        func sameWeekday() throws {
+            #expect(try parseRange("friday to november 6", now: nov4()).start == day(2026, 11, 6))
+        }
+
+        @Test("'friday to monday' said on a Wednesday starts this Friday")
+        func fridayToMonday() throws {
+            #expect(try parseRange("friday to monday", now: nov4()).start == day(2026, 11, 6))
+        }
+    }
+
     @Suite("range boundary times")
     struct RangeBoundaryTimes {
         @Test("single-day range starts at midnight")

@@ -123,9 +123,10 @@ public func parseRange(trailingArgs args: [String], default defaultStr: String) 
 
 // MARK: - Explicit ranges
 
-/// The end resolves first, as a lone date would. The start then takes its year from the end,
-/// so "november 2 to november 4" stays in one year and "december 20 to january 5" crosses into
-/// the next. A range that still ends before it starts is an error, never an empty window.
+/// The end resolves first, as a lone date would. A start with no year, or a bare weekday, is
+/// then the latest one on or before the end: "november 2 to november 4" stays in one year,
+/// "december 20 to january 5" crosses into the next, and "monday to friday" said on a Wednesday
+/// starts two days ago. A range that still ends before it starts is an error, never an empty window.
 private func parseExplicitRange(
     from left: String, to right: String, input: String, cal: Calendar, now: Date
 ) throws -> ParsedRange {
@@ -139,12 +140,14 @@ private func parseExplicitRange(
     return range
 }
 
-/// One date as written: either already pinned to a day, or a month and day still needing a year.
+/// One date as written: pinned to a day, a month and day still needing a year, or a weekday
+/// still needing a week.
 private enum DateReference {
     case fixed(Date)
     case yearless(month: Int, day: Int)
+    case weekday(Int)
 
-    /// The next occurrence on or after today — how a lone "march 15" reads.
+    /// The next occurrence on or after today — how a lone "march 15" or "friday" reads.
     func nextOccurrence(from now: Date, cal: Calendar) -> Date? {
         switch self {
         case let .fixed(date):
@@ -153,10 +156,14 @@ private enum DateReference {
             let year = cal.component(.year, from: now)
             guard let date = Self.date(year, month, day, cal) else { return nil }
             return date < cal.startOfDay(for: now) ? Self.date(year + 1, month, day, cal) : date
+        case let .weekday(num):
+            if cal.component(.weekday, from: now) == num { return now }
+            return cal.nextDate(after: now, matching: DateComponents(weekday: num), matchingPolicy: .nextTime)
         }
     }
 
-    /// The latest occurrence on or before `end` — how the start of "december 20 to january 5" reads.
+    /// The latest occurrence on or before `end` — how the start of "december 20 to january 5"
+    /// or "monday to friday" reads.
     func latestOccurrence(onOrBefore end: Date, cal: Calendar) -> Date? {
         switch self {
         case let .fixed(date):
@@ -165,6 +172,9 @@ private enum DateReference {
             let year = cal.component(.year, from: end)
             guard let date = Self.date(year, month, day, cal) else { return nil }
             return date > end ? Self.date(year - 1, month, day, cal) : date
+        case let .weekday(num):
+            let daysBack = (cal.component(.weekday, from: end) - num + 7) % 7
+            return cal.date(byAdding: .day, value: -daysBack, to: cal.startOfDay(for: end))
         }
     }
 
@@ -184,12 +194,7 @@ private func parseDateReference(_ s: String, cal: Calendar, now: Date) -> DateRe
     }
 
     let bare = lower.replacingOccurrences(of: #"^(?:next|this)\s+"#, with: "", options: .regularExpression)
-    if let num = weekdayNumbers[bare] {
-        if cal.component(.weekday, from: now) == num { return .fixed(now) }
-        var dc = DateComponents()
-        dc.weekday = num
-        return cal.nextDate(after: now, matching: dc, matchingPolicy: .nextTime).map(DateReference.fixed)
-    }
+    if let num = weekdayNumbers[bare] { return .weekday(num) }
 
     let parts = lower.split(separator: " ").map(String.init)
     switch parts.count {

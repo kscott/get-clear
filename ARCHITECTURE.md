@@ -60,7 +60,7 @@ The threshold: if exercising a branch requires a permission dialog or a file to 
 
 ### 2026-11-28 — Explicit ranges resolve the end first; parseRange throws (#209)
 
-**Decision:** In `"X to Y"`, the end resolves as a lone date would (next occurrence, today included). A start written without a year (`march 15`, `3/15`) then takes the latest occurrence on or before that end, so `november 2 to november 4` stays in one year and `december 20 to january 5` crosses the new year. A start with its own year, a weekday, or `today` keeps its date. A range that still ends before it starts throws `RangeParseError.endsBeforeStart`. The private `DateReference` enum (`.fixed` / `.yearless`) carries the difference between those two kinds of start until the end is known.
+**Decision:** In `"X to Y"`, the end resolves as a lone date would (next occurrence, today included). A start written without a year (`march 15`, `3/15`) or as a bare weekday then takes the latest occurrence on or before that end, so `november 2 to november 4` stays in one year, `december 20 to january 5` crosses the new year, and `monday to friday` said on a Wednesday covers this Monday through this Friday (Ken's call: the input is ambiguous, and the week you're in is the likeliest reading). A start with its own year, or `today`/`yesterday`/`tomorrow`, keeps its date. A range that still ends before it starts throws `RangeParseError.endsBeforeStart`. The private `DateReference` enum (`.fixed` / `.yearless` / `.weekday`) carries the difference until the end is known.
 
 **Why:** Each side used to roll forward on its own, so a range that began in the recent past came out backwards (Nov 2, 2027 → Nov 4, 2026) and every tool showed an empty list with no error.
 
