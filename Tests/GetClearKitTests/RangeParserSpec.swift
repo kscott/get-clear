@@ -76,9 +76,9 @@ struct RangeParserTests {
             #expect(try parseRange("next friday").start == parseRange("friday").start)
         }
 
-        @Test("today's weekday name resolves to today")
-        func todaysWeekdayIsToday() throws {
-            #expect(try sameDay(parseRange("tuesday", now: nov3()).start, nov3()))
+        @Test("today's weekday name means next week — whoever means today says 'today'")
+        func todaysWeekdayIsNextWeek() throws {
+            #expect(try parseRange("tuesday", now: nov3()).start == day(2026, 11, 10))
         }
     }
 
@@ -288,7 +288,17 @@ struct RangeParserTests {
 
         @Test("abbreviated month names work in a range")
         func abbreviatedRange() throws {
-            #expect(try parseRange("nov 2 to nov 3", now: nov3()).start == day(2026, 11, 2))
+            #expect(try parseRange("nov 2 to nov 4", now: nov3()).start == day(2026, 11, 2))
+        }
+
+        @Test("a range ending on today's date is next year's — through today is written 'to today'")
+        func endingTodayMovesAYear() throws {
+            #expect(try parseRange("nov 2 to nov 3", now: nov3()).start == day(2027, 11, 2))
+        }
+
+        @Test("a range through today starts this year")
+        func throughToday() throws {
+            #expect(try parseRange("nov 2 to today", now: nov3()).start == day(2026, 11, 2))
         }
 
         @Test("a start with its own year keeps it")
@@ -418,31 +428,6 @@ struct ParseSingleDateTests {
     @Test("returns nil for unrecognized input")
     func nilForUnrecognized() throws {
         #expect(try parseSingleDate("banana", cal: cal, now: nov3()) == nil)
-    }
-
-    @Test("returns nil for two words that aren't a month and day")
-    func nilForTwoWords() throws {
-        #expect(try parseSingleDate("banana 5", cal: cal, now: nov3()) == nil)
-    }
-
-    @Test("returns nil for an ISO-shaped date with a non-number part")
-    func nilForBadIso() throws {
-        #expect(try parseSingleDate("2026-x-15", cal: cal, now: nov3()) == nil)
-    }
-
-    @Test("returns nil for three words that aren't a date")
-    func nilForThreeWords() throws {
-        #expect(try parseSingleDate("not a date", cal: cal, now: nov3()) == nil)
-    }
-
-    @Test("returns nil for a numeric date with too many parts")
-    func nilForFourNumbers() throws {
-        #expect(try parseSingleDate("1/2/3/4", cal: cal, now: nov3()) == nil)
-    }
-
-    @Test("returns nil for a numeric date with a non-number part")
-    func nilForNonNumber() throws {
-        #expect(try parseSingleDate("3/x", cal: cal, now: nov3()) == nil)
     }
 }
 

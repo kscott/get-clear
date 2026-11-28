@@ -389,6 +389,26 @@ struct DateParserTests {
         }
     }
 
+    @Suite("the next one after today, never today")
+    struct NextAfterToday {
+        /// March 15, 2027 at 8am — before the old 9am cutoff.
+        func march15Morning() throws -> Date {
+            try #require(cal.date(from: DateComponents(year: 2027, month: 3, day: 15, hour: 8)))
+        }
+
+        @Test("today's date with no year means next year, even before 9am")
+        func todaysDate() throws {
+            let pd = try #require(parseDate("march 15", now: march15Morning()))
+            #expect(ymd(pd.date).year == 2028)
+        }
+
+        @Test("'today' still means today")
+        func todayIsToday() throws {
+            let pd = try #require(parseDate("today", now: march15Morning()))
+            #expect(ymd(pd.date) == DateComponents(year: 2027, month: 3, day: 15))
+        }
+    }
+
     @Suite("invalid input")
     struct InvalidInput {
         @Test("returns nil for unrecognized input") func nilForUnrecognized() {

@@ -58,6 +58,14 @@ The threshold: if exercising a branch requires a permission dialog or a file to 
 
 ## Decision log
 
+### 2026-11-28 — One date grammar: the next one after today, never today (#211)
+
+**Decision:** `DayPhrase.swift` is the only place in the suite that reads a day: `parseDayPhrase` turns text into a `DayReference` (`.fixed` / `.yearless` / `.weekday`), and the reference resolves itself with `nextOccurrence(after:)` or `latestOccurrence(onOrBefore:)`. `parseDate` (due dates) adds only the time; `parseRange` / `parseSingleDate` (what to show) add only spans and "X to Y". Every form works in both: `yesterday` in due dates, a leading `on` in ranges.
+
+**The rule (Ken's call):** a weekday or a date with no year always means the next one after today, never today itself. Whoever means today says `today`. On a Tuesday, `tuesday` and `next tuesday` are both a week out; `next` adds emphasis, not a week. On March 15, `march 15` is next year at any hour, which replaces DateParser's old 9am cutoff. A range's end follows the same rule, so `november 20 to november 28` said on Nov 28 is next year's; through today is `november 20 to today`. A range's start is still the latest one on or before the end (#209), so `tuesday to friday` said on a Tuesday starts today.
+
+**Why:** the two parsers disagreed. On a Tuesday, `tuesday` was next week as a due date and today as a range, and a yearless date flipped to next year at 9am when setting but at midnight when looking. The person typing knows what today is, so a name that could mean today should mean the next one.
+
 ### 2026-11-28 — Explicit ranges resolve the end first; parseRange throws (#209)
 
 **Decision:** In `"X to Y"`, the end resolves as a lone date would (next occurrence, today included). A start written without a year (`march 15`, `3/15`) or as a bare weekday then takes the latest occurrence on or before that end, so `november 2 to november 4` stays in one year, `december 20 to january 5` crosses the new year, and `monday to friday` said on a Wednesday covers this Monday through this Friday (Ken's call: the input is ambiguous, and the week you're in is the likeliest reading). A start with its own year, or `today`/`yesterday`/`tomorrow`, keeps its date. A range that still ends before it starts throws `RangeParseError.endsBeforeStart`. The private `DateReference` enum (`.fixed` / `.yearless` / `.weekday`) carries the difference until the end is known.
@@ -66,7 +74,7 @@ The threshold: if exercising a branch requires a permission dialog or a file to 
 
 **`parseRange` throws instead of returning nil.** A nil couldn't say *why*, and "unrecognised range" is the wrong message for a range that parsed but runs backwards. Seven callers each had their own guard and message for the nil case; they now just `try`, and every tool prints the parser's message. As a side effect, `text what` no longer prints its range error to stdout with exit 0.
 
-**Ranges read dates the way `DateParser` does:** `monthNumbers`, `weekdayNumbers`, `applyMonthDayYear` and `numericYearMonthDay` are internal to GetClearKit and shared, which brings abbreviated months (`nov 2`), month-day-year (`november 2 2026`) and US dates (`3/10/2027`, formerly misread as year 3) to ranges. The two parsers are still separate grammars with different rollover rules (DateParser compares against now, RangeParser against the start of today; on today's weekday, DateParser means next week and RangeParser means today). Unifying them means settling those meanings, so that's left for a later issue.
+**Ranges read dates the way `DateParser` does:** the two parsers shared their month and weekday tables and date readers (now all private to `DayPhrase.swift`, see #211), which brought abbreviated months (`nov 2`), month-day-year (`november 2 2026`) and US dates (`3/10/2027`, formerly misread as year 3) to ranges. The two parsers are still separate grammars with different rollover rules (DateParser compares against now, RangeParser against the start of today; on today's weekday, DateParser means next week and RangeParser means today). Unifying them means settling those meanings, so that's left for a later issue. (Done the same day in #211, above.)
 
 `calendar-cli/Tests/CalendarLibTests/RangeParserSpec.swift` was deleted: it tested GetClearKit's parser from CalendarLib (no matching source file) and was a strict subset of `GetClearKitTests/RangeParserSpec.swift`.
 
