@@ -230,6 +230,19 @@ The window is judged per phrase, by what the person wants from it, not derived f
 - **FR-018**: The message MUST name what was given and suggest the fix, in one line, without stating the current time (that reads as nagging; Ken). Examples: `3pm has already passed today. Use a later time, or "tomorrow 3pm".` and `Sun, Nov 1 has already passed.` No other explanation, per FR-014.
 - **FR-019**: A bare time means today at that time, with an unstated `today` (Ken). It MUST NOT roll forward to the next day; a passed time is refused (FR-017), not reinterpreted. When creating, it follows the creating-`today` row of FR-009, so `3pm` at 1am Saturday is Sat, Nov 28 at 3pm.
 - **FR-020**: A date-only due date of today MUST be accepted at any hour; it isn't overdue until the day ends.
+- **FR-020a**: `reminders change "X" due <time>` with only a time MUST keep the reminder's existing day and replace its time; with no existing due date, the day is today. The result is then checked like any other (FR-017): if it has already passed, nothing changes. This includes a reminder that was already overdue, since changing only its time would leave it overdue (Ken, 2026-11-28). At 4pm Saturday, Nov 28, 2026:
+
+  | Reminder before | `change "Call Dave" …` | Result |
+  |---|---|---|
+  | due Fri, Dec 4 (no time) | `due 3pm` | `Updated "Call Dave": due → Friday at 3:00 PM` |
+  | due Fri, Dec 4 at 10am | `due 3pm` | `Updated "Call Dave": due → Friday at 3:00 PM` |
+  | due today at 5pm | `due 3pm` | refused: `3pm has already passed today. Use a later time, or "tomorrow 3pm".` |
+  | due today at 5pm | `due 6pm` | `Updated "Call Dave": due → today at 6:00 PM` |
+  | overdue, due Thu, Nov 26 | `due 3pm` | refused: `Thu, Nov 26 at 3:00 PM has already passed. Give a day too, like "due friday 3pm".` |
+  | no due date | `due 3pm` | refused: `3pm has already passed today. Use a later time, or "tomorrow 3pm".` |
+  | no due date | `due 6pm` | `Updated "Call Dave": due → today at 6:00 PM` |
+
+  When the day came from the reminder rather than from what was typed, the refusal names the full date and time, since "today" would be wrong.
 - **FR-021**: This rule MUST NOT apply to `calendar add`, where a past event is a legitimate record.
 
 ### Functional Requirements — Yearless dates and the clock
@@ -273,6 +286,7 @@ The window is judged per phrase, by what the person wants from it, not derived f
 - **Empty messages: what's missing, then when**, in one order across every command (FR-006).
 - **A yearless date that is today means today** during normal hours (FR-022). "The yearless date is more properly assumed to be current." Weekday names keep next-week; `monday to saturday` on a Saturday "starts in 2 days and extends."
 - **The clock is read once per command and passed in** (FR-023).
+- **`change … due <time>` keeps the reminder's day and refuses a passed result, including on an already-overdue reminder** (FR-020a, decided row by row with Ken).
 - **Spans get the same smarts at their turnover.** Week, month, and year (the latter new as a span) follow FR-009a: looking ahead gives the new unit, looking back gives the one you're still in, and `next` never skips a unit. The week's turnover follows the machine's first-day-of-week setting.
 - **`reminders today` is decided now** (Friday at 1am Saturday). The command is coming, and its meaning has to make sense when it lands.
 - **Views stay on the calendar date.** `calendar today`, spans, and the default `what` / `recap` range never shift, because showing nothing pending is never the common-sense reading.
@@ -291,7 +305,6 @@ The window is judged per phrase, by what the person wants from it, not derived f
 ## Out of Scope
 
 - Changing which date a phrase means outside the window, beyond FR-022 (a yearless date that is today means today). Everything else stays as settled in #211.
-- `reminders change "X" due 3pm`: whether a bare time keeps the reminder's existing day or means today. Ken wants to discuss it separately; until then, the current behavior (keep the day, replace the time) stays.
 - A setting to turn the window off or move its boundary.
 - The time-grammar unification, recurrence weekday table, and "is today" string checks (#212), except where FR-007 needs to know what range was searched.
 - The `get-clear update` stale-check bug (#213).
