@@ -86,10 +86,30 @@ Between midnight and 2am, the relative day words `tomorrow`, `yesterday`, weekda
 4. **Given** `reminders add "Call Bob" november 28`, **When** it runs, **Then** it is due Sat, Nov 28, 2026. The next Nov 28 after Friday, Nov 27 is the one just begun.
 5. **Given** `calendar today` or `calendar list "this week"`, **When** it runs, **Then** it shows Saturday, Nov 28 or the current week, unchanged by the window. At 1am on a Monday (this Mac's weeks start Monday), "this week" is the new week.
 6. **Given** `get-clear what` (default today), **When** Saturday has nothing recorded yet, **Then** the existing last-active-day fallback (spec 001) shows Friday, Nov 27 and names that day. The window adds nothing here.
-7. **Given** `reminders add "Call Bob" 3pm` (a bare time), **When** it runs, **Then** it is due Sat, Nov 28 at 3pm, the coming 3pm. The window does not apply.
+7. **Given** `reminders add "Call Bob" 3pm` (a bare time, meaning today at 3pm), **When** it runs, **Then** it is due Sat, Nov 28 at 3pm. `today` is the calendar day, so the window does not apply.
 8. **Given** `reminders add "Call Bob" 2026-11-28` or `november 28 2026`, **When** it runs, **Then** it is due Sat, Nov 28, 2026. Explicit dates are not affected.
 9. **Given** `get-clear what yesterday`, **When** it runs, **Then** it shows Thu, Nov 26, looking back from Friday night.
 10. **Given** the same commands at exactly 2:00am, **When** they run, **Then** every form counts from Saturday, Nov 28 (`tomorrow` = Sun, Nov 29).
+
+---
+
+### User Story 4 — Nothing is created already overdue (Priority: P2)
+
+A reminder whose due date or time has already passed when it's created (or changed) is not saved. The tool says why in one line and suggests the fix. A bare time doesn't roll to tomorrow the way a bare date rolls forward: a date names a day, so there's always a next one, but a time is about today, and a time that's passed is a slip worth pointing out, not a guess to make.
+
+**Why this priority**: Something overdue the moment it's created is never what the person meant. Before this feature, `reminders add "Call Dave" 3pm` at 4pm silently created an overdue reminder.
+
+**Independent Test**: With the clock pinned to 4:02pm, run `reminders add "Call Dave" 3pm`. Nothing is created, and the message names the time and the fix. `reminders add "Call Dave" 5pm` succeeds.
+
+**Acceptance Scenarios** (now is Saturday, Nov 28, 2026, 4:02pm):
+
+1. **Given** `reminders add "Call Dave" 3pm`, **When** it runs, **Then** nothing is created and it fails with: `3pm has already passed today (it's 4:02pm). Use a later time, or "tomorrow 3pm".`
+2. **Given** `reminders add "Call Dave" today 3pm`, **When** it runs, **Then** the same refusal.
+3. **Given** `reminders add "Call Dave" yesterday` or `reminders add "Call Dave" 2026-11-01`, **When** it runs, **Then** nothing is created and it fails, naming the date as already past.
+4. **Given** `reminders change "Call Dave" due 3pm`, **When** it runs, **Then** the reminder is unchanged and the same refusal is shown.
+5. **Given** `reminders add "Call Dave" today` (no time), **When** it runs, **Then** it's created due today. A date-only due today isn't overdue until the day ends.
+6. **Given** `reminders add "Call Dave" 5pm`, **When** it runs, **Then** it's created due Sat, Nov 28 at 5pm.
+7. **Given** `calendar add "Standup" today 9am`, **When** it runs, **Then** the event is created. A past calendar event is a legitimate record, so this rule is reminders-only.
 
 ---
 
@@ -100,7 +120,7 @@ Between midnight and 2am, the relative day words `tomorrow`, `yesterday`, weekda
 - **A relative date with a time** (`tomorrow 9am` at 1am Saturday) is Sat, Nov 28 at 9am: the day word uses the window and the time is attached to that day.
 - **`today` with a time** (`today 3pm` at 1am Saturday) is Sat, Nov 28 at 3pm, because `today` is outside the window.
 - **`today` and `tomorrow` agree for two hours**: between midnight and 2am, both mean the calendar day that just began. That's the honest reading of either word at 12:30am, the day you're about to sleep through.
-- **`yesterday` inside the window** looks back from the previous day (Thu, Nov 26 at 1am Saturday). It is the one word that can point at a day that's over, because looking back is what it's for.
+- **`yesterday` inside the window** looks back from the previous day (Thu, Nov 26 at 1am Saturday). It is the one word that points at a day that's over, because looking back is what it's for. That's useful for `what` and `recap`. As a reminder's due date it's refused (FR-017), like any past date.
 - **Daylight-saving night**: the window is wall-clock 00:00–01:59 local. On a night when 2am is skipped or repeated, it ends when the local clock first reads 2:00.
 - **Stored dates shown later** (`reminders list`, `calendar list` rows, `reminders show`) display dates that already exist; they are not resolved from typed text. They are out of scope for the format rule unless they share the code path (see Assumptions).
 - **Claude-driven use**: Claude reads the confirmation like a person does. The suite form must be unambiguous enough that Claude can repeat it back ("I set it for Sat, Nov 28") without recomputing.
@@ -132,6 +152,14 @@ Between midnight and 2am, the relative day words `tomorrow`, `yesterday`, weekda
 - **FR-013**: The window MUST NOT apply to `today`, to spans (`week`, `this week`, `next week`, `month`, `7d`, …), or to views that show what's ahead (`calendar today`, `calendar week`). It never resolves to a day that's already over, except through `yesterday`, which looks back by definition. (Ken, 2026-11-28: creating something already overdue, or showing nothing pending, needs common sense, not the letter of the rule.)
 - **FR-014**: The output MUST NOT explain why a date was chosen: no note about the window, next week, or next year. The full date (FR-001) is the whole confirmation; a surprising date is visible as itself. (Ken, 2026-11-28: the output says what it did, not its reasoning.)
 
+### Functional Requirements — Nothing created overdue
+
+- **FR-017**: `reminders add`, and `reminders change` when it sets a due date, MUST refuse a due date or time that has already passed at the moment the command runs. Nothing is created or changed, and the command exits non-zero with a one-line message.
+- **FR-018**: The message MUST name what was given and the current time, and suggest the fix, in one line: `3pm has already passed today (it's 4:02pm). Use a later time, or "tomorrow 3pm".` For a past date, it names the date: `Sun, Nov 1 has already passed.` No other explanation, per FR-014.
+- **FR-019**: A bare time means today at that time, with an unstated `today` (Ken). It MUST NOT roll forward to the next day; a passed time is refused (FR-017), not reinterpreted. Because `today` is outside the night-owl window (FR-013), `3pm` at 1am Saturday is Sat, Nov 28 at 3pm.
+- **FR-020**: A date-only due date of today MUST be accepted; it isn't overdue until the day ends. Inside the night-owl window, `today` is the calendar day (FR-013), so it's accepted too.
+- **FR-021**: This rule MUST NOT apply to `calendar add`, where a past event is a legitimate record.
+
 ### Functional Requirements — Scope
 
 - **FR-015**: No new commands, keywords, or flags. The window has no off switch in this feature; a config setting, if wanted, is a follow-up.
@@ -153,7 +181,7 @@ Between midnight and 2am, the relative day words `tomorrow`, `yesterday`, weekda
 - **SC-002**: Zero outputs echo a typed range in place of the resolved dates.
 - **SC-003**: Every relative form in FR-009 gives the previous-day answer at 00:00 and 01:59, and the normal answer at 02:00, verified with pinned clocks.
 - **SC-004**: Every form in FR-010 and FR-013 gives the same answer inside and outside the window.
-- **SC-006**: Nothing created inside the window comes out overdue, unless the person named a past day (`yesterday`, an explicit past date).
+- **SC-006**: No reminder is ever created or changed to a due date or time that has already passed. Verified with pinned clocks across bare times, `today <time>`, `yesterday`, and explicit past dates, inside and outside the night-owl window.
 - **SC-005**: One shared definition of the date form and one of the window boundary. A search of the tool Libs finds no other formatter used for resolved dates.
 
 ---
@@ -163,6 +191,7 @@ Between midnight and 2am, the relative day words `tomorrow`, `yesterday`, weekda
 - **Window ends at 2am**, not 4am. It should cover people still up and end well before early risers.
 - **No explanatory note.** The output shows the date it chose and nothing about why. "I hate the note."
 - **Common sense over the letter of the rule.** The window stops `tomorrow`, weekdays, and yearless dates from skipping a day. It never makes something overdue at creation or shows a day with nothing left pending. So `today`, spans, and forward-looking views stay on the calendar date.
+- **Nothing is created overdue, and a passed time is refused, not guessed.** "A bare time doesn't feel the same as a bare date." `call dave 3pm` at 4pm creates nothing and says why, without being annoying about it. Reminders only; a past calendar event is legitimate.
 - **"This week" at 1am Monday is the new week.** "This week" is forward-looking, so it follows the same rule as `calendar today`.
 
 ## Assumptions
