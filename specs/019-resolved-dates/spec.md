@@ -84,12 +84,14 @@ Between midnight and 2am, each phrase gets the common-sense reading for what the
 2. **Given** `reminders add "Call Bob" today`, **When** it runs, **Then** it is due Sat, Nov 28. A Friday due date would be overdue at creation.
 3. **Given** `reminders add "Call Bob" saturday`, **When** it runs, **Then** it is due Sat, Nov 28. Today counts as Friday, so the next Saturday after today is the one just begun.
 4. **Given** `reminders add "Call Bob" november 28`, **When** it runs, **Then** it is due Sat, Nov 28, 2026. The next Nov 28 after Friday, Nov 27 is the one just begun.
-5. **Given** `calendar today` or `calendar list "this week"`, **When** it runs, **Then** it shows Saturday, Nov 28 or the current week, unchanged by the window. At 1am on a Monday (this Mac's weeks start Monday), "this week" is the new week.
-6. **Given** `get-clear what` (no range) or `get-clear what today`, **When** it runs, **Then** it shows Friday, Nov 27's activity and names that day: the day the person is still in.
+5. **Given** `calendar today`, **When** it runs, **Then** it shows Saturday, Nov 28.6. **Given** `get-clear what` (no range) or `get-clear what today`, **When** it runs, **Then** it shows Friday, Nov 27's activity and names that day: the day the person is still in.
 7. **Given** `reminders add "Call Bob" 3pm` (a bare time, meaning today at 3pm), **When** it runs, **Then** it is due Sat, Nov 28 at 3pm, following the creating-`today` row.8. **Given** `reminders add "Call Bob" 2026-11-28` or `november 28 2026`, **When** it runs, **Then** it is due Sat, Nov 28, 2026. Explicit dates are not affected.
 9. **Given** `get-clear what yesterday`, **When** it runs, **Then** it shows Thu, Nov 26, looking back from Friday night.
 10. **Given** the same commands at exactly 2:00am, **When** they run, **Then** every form counts from Saturday, Nov 28 (`tomorrow` = Sun, Nov 29).
 11. **Given** `reminders today` (planned command), **When** it runs, **Then** it shows the reminders due Fri, Nov 27, including the unfinished ones, and names that day.
+12. **Given** now is 1am Monday, Nov 30 (weeks start Monday), **When** `calendar list "this week"` and `get-clear what "this week"` run, **Then** the calendar shows Nov 30 – Dec 6 and `what` shows Nov 23 – 29 (FR-009a).
+13. **Given** now is 1am Friday, Jan 1, 2027, **When** `get-clear what "this year"` runs, **Then** it covers 2026.
+14. **Given** a machine whose week starts on Sunday, at 1am Sunday, **When** `get-clear what "this week"` runs, **Then** it covers the week that ended Saturday. The turnover follows the setting.
 
 ---
 
@@ -158,7 +160,19 @@ The window is judged per phrase, by what the person wants from it, not derived f
   | `calendar today` | **Sat, Nov 28** | Friday's events are all over; showing them would be nothing pending |
   | `today` when creating (`reminders add "X" today`, `calendar add "X" today`) | **Sat, Nov 28** | a Friday due date would be overdue at creation, which is never what was meant |
   | a bare time when creating (`reminders add "X" 3pm`) | **Sat, Nov 28 at 3pm** | carries an unstated `today` (FR-019), so it follows the row above |
-  | spans: `week`, `this week`, `next week`, `month`, `7d`, `calendar week` | **the calendar date** (at 1am Monday, "this week" is the new week) | forward-looking; the week that ended has nothing left pending |
+  | spans (`this` / `next` / `last` + `week` / `month` / `year`, `calendar week`) | see FR-009a | the window matters only at the moment the unit turns over |
+  | `7d` and other N-day windows | **the calendar date** | they count forward from now |
+
+- **FR-009a**: A span (`week`, `month`, `year`, with `this` / `next` / `last`) changes under the window only when the previous day falls in a different unit, which is just after midnight at the turn of a week, month, or year. The week's turnover follows the machine's first-day-of-week setting (Monday on Ken's Mac; Saturday night into Sunday for a Sunday-start setting); nothing is hard-coded. At the turnover:
+
+  | You type | Looking ahead (`calendar`, a future `reminders week`) | Looking back (`what`, `recap`) |
+  |---|---|---|
+  | `this <unit>` | **the new unit**; the one that ended has nothing pending | **the unit just ending**, the one you're still in and would review |
+  | `next <unit>` | **the new unit**; the next one would skip a unit, the same slip as `tomorrow` | the new unit |
+  | `last <unit>` | **the unit just ending** | **the one before it** |
+
+  Examples. At 1am Monday, Nov 30, 2026, `calendar list "this week"` is Nov 30 – Dec 6 and `what this week` is Nov 23 – 29. At 1am Dec 1, `calendar list "next month"` is December and `what last month` is October. At 1am Jan 1, 2027, `what this year` is 2026 and `calendar list "this year"` is 2027.
+- **FR-009b**: `year` becomes a span alongside `week` and `month`: `year`, `this year`, `next year`, `last year`. Ranges accept it in every command that takes a range.
 
 - **FR-010**: The window MUST NOT change a date with an explicit year, or an ISO or US date with a year.
 - **FR-011**: The window MUST be applied in one shared place, so due dates, events, and ranges agree. Because the table depends on the phrase and the command, the shared day grammar MUST let each caller say which reading it wants (look back at the day the person is in, or the calendar day), and the table above is the only source of which caller uses which.
@@ -205,6 +219,7 @@ The window is judged per phrase, by what the person wants from it, not derived f
 - **Window ends at 2am**, not 4am. It should cover people still up and end well before early risers.
 - **No explanatory note.** The output shows the date it chose and nothing about why. "I hate the note."
 - **Common sense per phrase, not one rule.** "You are applying too much strictness on when to use common sense. The phrase using 'today' is important." The FR-009 table decides each phrase by what the person wants from it. Looking at the day you're in (`reminders today`, `what`) uses the previous day, because the explicit time can slip your mind and that day's unfinished work is still real. Creating "today" or with a bare time uses the calendar day, because nothing should be overdue at birth. `calendar today` and spans use the calendar day, because the events are over.
+- **Spans get the same smarts at their turnover.** Week, month, and year (the latter new as a span) follow FR-009a: looking ahead gives the new unit, looking back gives the one you're still in, and `next` never skips a unit. The week's turnover follows the machine's first-day-of-week setting.
 - **`reminders today` is decided now** (Friday at 1am Saturday). The command is coming, and its meaning has to make sense when it lands.
 - **Views stay on the calendar date.** `calendar today`, spans, and the default `what` / `recap` range never shift, because showing nothing pending is never the common-sense reading.
 - **Refusal messages don't state the current time.** "Adding the explicit time to the passed message feels like nagging."
