@@ -1,5 +1,6 @@
 import CalendarLib
 import Foundation
+import GetClearKit
 import Testing
 
 @Suite("handleShow")
@@ -90,10 +91,9 @@ struct ShowHandlerTests {
 
     @Test("throws an unrecognised-range message instead of silently falling back to the default")
     func throwsForUnrecognisedRange() async {
-        let err = await #expect(throws: CalendarHandlerError.self) {
+        await #expect(throws: RangeParseError.unrecognised("notarange")) {
             try await handleShow(args: ["show", "Planning", "notarange"], store: store, calFilter: nil, config: config)
         }
-        #expect(err?.description.contains("notarange") == true)
     }
 
     @Test("accepts an explicit valid range")

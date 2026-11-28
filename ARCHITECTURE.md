@@ -58,6 +58,18 @@ The threshold: if exercising a branch requires a permission dialog or a file to 
 
 ## Decision log
 
+### 2026-11-28 — Explicit ranges resolve the end first; parseRange throws (#209)
+
+**Decision:** In `"X to Y"`, the end resolves as a lone date would (next occurrence, today included). A start written without a year (`march 15`, `3/15`) then takes the latest occurrence on or before that end, so `november 2 to november 4` stays in one year and `december 20 to january 5` crosses the new year. A start with its own year, a weekday, or `today` keeps its date. A range that still ends before it starts throws `RangeParseError.endsBeforeStart`. The private `DateReference` enum (`.fixed` / `.yearless`) carries the difference between those two kinds of start until the end is known.
+
+**Why:** Each side used to roll forward on its own, so a range that began in the recent past came out backwards (Nov 2, 2027 → Nov 4, 2026) and every tool showed an empty list with no error.
+
+**`parseRange` throws instead of returning nil.** A nil couldn't say *why*, and "unrecognised range" is the wrong message for a range that parsed but runs backwards. Seven callers each had their own guard and message for the nil case; they now just `try`, and every tool prints the parser's message. As a side effect, `text what` no longer prints its range error to stdout with exit 0.
+
+**Ranges read dates the way `DateParser` does:** `monthNumbers`, `weekdayNumbers`, `applyMonthDayYear` and `numericYearMonthDay` are internal to GetClearKit and shared, which brings abbreviated months (`nov 2`), month-day-year (`november 2 2026`) and US dates (`3/10/2027`, formerly misread as year 3) to ranges. The two parsers are still separate grammars with different rollover rules (DateParser compares against now, RangeParser against the start of today; on today's weekday, DateParser means next week and RangeParser means today). Unifying them means settling those meanings, so that's left for a later issue.
+
+`calendar-cli/Tests/CalendarLibTests/RangeParserSpec.swift` was deleted: it tested GetClearKit's parser from CalendarLib (no matching source file) and was a strict subset of `GetClearKitTests/RangeParserSpec.swift`.
+
 ### 2026-11-23 — Get Clear.app owns the privacy identity; self-update (#210, spec 018)
 
 **Decision:** The suite ships as one signed, notarized `Get Clear.app`. Its main executable (`GetClearApp` target) is a launchd agent registered with `SMAppService`; the six commands live in `Contents/Helpers/`, on PATH as `/usr/local/bin` links. Inside the app, every Reminders / Calendars / Contacts / Messages call goes to the helper over XPC; a development build (no app around it) keeps direct, terminal-attributed access. Full rationale and spike results: `specs/018-app-bundle-identity/research.md`.

@@ -12,7 +12,7 @@ await runCLI(args: args, identity: identity, usage: usage) { command, args in
     do {
         switch command {
         case .checkUpdate: try await handleCheckUpdate(args: args)
-        case .what: await handleWhat(args: args)
+        case .what: try await handleWhat(args: args)
         case .update: try await handleUpdate(args: args)
         case .setup: try await handleSetup(args: args)
         case .recap: try await handleRecap(args: args)

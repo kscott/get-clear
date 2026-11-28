@@ -3,9 +3,7 @@ import GetClearKit
 
 public func handleWhat(args: [String]) throws -> String {
     let rangeStr = args.count > 1 ? Array(args.dropFirst()).joined(separator: " ") : "today"
-    guard let range = parseRange(rangeStr) else {
-        throw ContactHandlerError.usage("Unrecognised range: \(rangeStr)")
-    }
+    let range = try parseRange(rangeStr)
     let isToday = rangeStr == "today"
     var dateUsed = Date()
     let entries: [ActivityLogEntry]

@@ -20,7 +20,7 @@ func handleRecap(args: [String]) async throws {
         Array(args.dropFirst()), shape: GetClearCommandShapes.recap, wrapError: GetClearError.init
     )
     let rangeStr = parsed.bareDateRange ?? "today"
-    guard let range = parseRange(rangeStr) else { throw GetClearError("Unrecognised range: \(rangeStr)") }
+    let range = try parseRange(rangeStr)
     let isToday = rangeStr == "today"
 
     // FR-018: early in the day there may be no log entries yet — show the last active day

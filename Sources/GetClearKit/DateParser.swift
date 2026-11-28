@@ -36,12 +36,14 @@ public struct ParsedDate {
     }
 }
 
-private let weekdayNumbers = ["sunday": 1, "monday": 2, "tuesday": 3, "wednesday": 4,
-                              "thursday": 5, "friday": 6, "saturday": 7]
-private let monthNumbers = ["january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6,
-                            "july": 7, "august": 8, "september": 9, "october": 10, "november": 11, "december": 12,
-                            "jan": 1, "feb": 2, "mar": 3, "apr": 4, "jun": 6,
-                            "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12]
+/// Weekday names — shared with RangeParser.
+let weekdayNumbers = ["sunday": 1, "monday": 2, "tuesday": 3, "wednesday": 4,
+                      "thursday": 5, "friday": 6, "saturday": 7]
+/// Month names and abbreviations — shared with RangeParser so both read months the same way.
+let monthNumbers = ["january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6,
+                    "july": 7, "august": 8, "september": 9, "october": 10, "november": 11, "december": 12,
+                    "jan": 1, "feb": 2, "mar": 3, "apr": 4, "jun": 6,
+                    "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12]
 
 public func parseDate(_ input: String) -> ParsedDate? {
     var s = input.lowercased().trimmingCharacters(in: .whitespaces)
@@ -168,8 +170,8 @@ private func applyMonthOrNumericDate(
     }
 }
 
-/// "march 10 2027", "march 10, 2027", "10 march 2027"
-private func applyMonthDayYear(_ parts: [String], components: inout DateComponents) -> Bool {
+/// "march 10 2027", "march 10, 2027", "10 march 2027" — shared with RangeParser.
+func applyMonthDayYear(_ parts: [String], components: inout DateComponents) -> Bool {
     let p0 = parts[0].trimmingCharacters(in: CharacterSet(charactersIn: ","))
     let p1 = parts[1].trimmingCharacters(in: CharacterSet(charactersIn: ","))
     if let monthNum = monthNumbers[p0], let day = Int(p1), let year = Int(parts[2]) {
@@ -187,23 +189,24 @@ private func applyMonthDayYear(_ parts: [String], components: inout DateComponen
     return false
 }
 
+/// Reads three numbers as a date — shared with RangeParser. A first part over 31 can only be a
+/// year, so it's Y/M/D (ISO "2026-03-15"); otherwise M/D/Y (US "3/10/2027"), with a two-digit
+/// year in the 2000s.
+func numericYearMonthDay(_ p0: Int, _ p1: Int, _ p2: Int) -> DateComponents {
+    if p0 > 31 { return DateComponents(year: p0, month: p1, day: p2) }
+    return DateComponents(year: p2 < 100 ? 2000 + p2 : p2, month: p0, day: p1)
+}
+
 /// ISO/US numeric dates ("2026-03-15", "3/10/2027") and short dates ("3/15", "3-15").
 private func applyNumericDate(_ token: String, now: Date, cal: Calendar, components: inout DateComponents) -> Bool {
     let numParts = token.components(separatedBy: CharacterSet(charactersIn: "/-"))
     if numParts.count == 3,
        let p0 = Int(numParts[0]), let p1 = Int(numParts[1]), let p2 = Int(numParts[2])
     {
-        // Heuristic: first part > 31 → Y/M/D (ISO); otherwise → M/D/Y (US)
-        let y, m, d: Int
-        if p0 > 31 {
-            (y, m, d) = (p0, p1, p2)
-        } else {
-            let yr = p2 < 100 ? 2000 + p2 : p2
-            (y, m, d) = (yr, p0, p1)
-        }
-        components.year = y
-        components.month = m
-        components.day = d
+        let ymd = numericYearMonthDay(p0, p1, p2)
+        components.year = ymd.year
+        components.month = ymd.month
+        components.day = ymd.day
         return true
     }
     if numParts.count == 2, let m = Int(numParts[0]), let d = Int(numParts[1]) {

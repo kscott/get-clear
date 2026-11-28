@@ -1,5 +1,6 @@
 import CalendarLib
 import Foundation
+import GetClearKit
 import Testing
 
 @Suite("handleRemove")
@@ -47,12 +48,11 @@ struct RemoveHandlerTests {
     @Test("throws an unrecognised-range message and removes nothing")
     func throwsForUnrecognisedRange() async {
         store.events = [makeEvent(identifier: "evt-99", title: "Old Meeting")]
-        let err = await #expect(throws: CalendarHandlerError.self) {
+        await #expect(throws: RangeParseError.unrecognised("notarange")) {
             try await handleRemove(
                 args: ["remove", "Old Meeting", "notarange"], store: store, calFilter: nil, config: config
             )
         }
-        #expect(err?.description.contains("notarange") == true)
         #expect(store.removedIds.isEmpty)
     }
 }

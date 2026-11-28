@@ -7,15 +7,30 @@
 //   Single day:     "today", "tomorrow", "yesterday"
 //   Weekday:        "monday" … "sunday"  (next occurrence; today if today matches)
 //   next/this:      "next friday", "this week" etc.
-//   Month + day:    "march 15"           (rolls to next year if past)
+//   Month + day:    "march 15", "mar 15" (rolls to next year if past)
+//   Month+day+year: "march 15 2027", "march 15, 2027", "15 march 2027"
 //   ISO date:       "2026-03-15"
 //   Short date:     "3/15", "3-15"       (rolls to next year if past)
 //   Week span:      "week", "this week", "next week", "last week"
 //   Month span:     "month", "this month", "next month", "last month"
 //   N-day window:   "7d", "30d"          (today through today+N-1)
-//   Explicit range: "<date> to <date>"   (any two single-date expressions)
+//   Explicit range: "<date> to <date>"   (any two single-date expressions; the end
+//                                         resolves first, and a start with no year
+//                                         is the latest one on or before the end)
 
 import Foundation
+
+public enum RangeParseError: LocalizedError, Equatable {
+    case unrecognised(String)
+    case endsBeforeStart(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case let .unrecognised(input): "unrecognised range: \(input)"
+        case let .endsBeforeStart(input): "range ends before it starts: \(input)"
+        }
+    }
+}
 
 public struct ParsedRange {
     public let start: Date
@@ -34,25 +49,21 @@ public struct ParsedRange {
     }
 }
 
-public func parseRange(_ input: String) -> ParsedRange? {
+/// `now` exists so tests can pin the date; callers leave it at the default.
+public func parseRange(_ input: String, now: Date = Date()) throws -> ParsedRange {
     let s = input.lowercased().trimmingCharacters(in: .whitespaces)
     let cal = Calendar.current
-    let now = Date()
 
     // Explicit range: "X to Y"
     if let toRange = s.range(of: #"\s+to\s+"#, options: .regularExpression) {
         let left = String(s[..<toRange.lowerBound]).trimmingCharacters(in: .whitespaces)
         let right = String(s[toRange.upperBound...]).trimmingCharacters(in: .whitespaces)
-        guard let startDate = parseSingleDate(left, cal: cal, now: now),
-              let endDate = parseSingleDate(right, cal: cal, now: now) else { return nil }
-        return ParsedRange(start: cal.startOfDay(for: startDate),
-                           end: rangeEndOfDay(endDate, cal: cal),
-                           isSingleDay: false)
+        return try parseExplicitRange(from: left, to: right, input: input, cal: cal, now: now)
     }
 
     // N-day window: "7d", "30d"
     if s.range(of: #"^\d+d$"#, options: .regularExpression) != nil {
-        guard let n = Int(s.dropLast()), n > 0 else { return nil }
+        guard let n = Int(s.dropLast()), n > 0 else { throw RangeParseError.unrecognised(input) }
         let start = cal.startOfDay(for: now)
         let end = cal.date(byAdding: .day, value: n - 1, to: start)!
         return ParsedRange(start: start, end: rangeEndOfDay(end, cal: cal), isSingleDay: n == 1)
@@ -92,87 +103,126 @@ public func parseRange(_ input: String) -> ParsedRange? {
     }
 
     // Single date
-    guard let date = parseSingleDate(s, cal: cal, now: now) else { return nil }
+    guard let date = parseSingleDate(s, cal: cal, now: now) else { throw RangeParseError.unrecognised(input) }
     return ParsedRange(start: cal.startOfDay(for: date),
                        end: rangeEndOfDay(date, cal: cal),
                        isSingleDay: true)
 }
 
-/// Parse a single date reference — used for standalone ranges and each side of "X to Y".
+/// Parse a single date reference — used for standalone ranges and dates outside a range.
+/// A date written without a year is its next occurrence, today included.
 public func parseSingleDate(_ s: String, cal: Calendar, now: Date) -> Date? {
+    parseDateReference(s, cal: cal, now: now)?.nextOccurrence(from: now, cal: cal)
+}
+
+/// Joins args after index 0 as a range string, falling back to `defaultStr`, and parses it.
+public func parseRange(trailingArgs args: [String], default defaultStr: String) throws -> ParsedRange {
+    let str = args.count > 1 ? Array(args.dropFirst()).joined(separator: " ") : defaultStr
+    return try parseRange(str)
+}
+
+// MARK: - Explicit ranges
+
+/// The end resolves first, as a lone date would. The start then takes its year from the end,
+/// so "november 2 to november 4" stays in one year and "december 20 to january 5" crosses into
+/// the next. A range that still ends before it starts is an error, never an empty window.
+private func parseExplicitRange(
+    from left: String, to right: String, input: String, cal: Calendar, now: Date
+) throws -> ParsedRange {
+    guard let endRef = parseDateReference(right, cal: cal, now: now),
+          let startRef = parseDateReference(left, cal: cal, now: now),
+          let end = endRef.nextOccurrence(from: now, cal: cal),
+          let start = startRef.latestOccurrence(onOrBefore: end, cal: cal)
+    else { throw RangeParseError.unrecognised(input) }
+    let range = ParsedRange(start: cal.startOfDay(for: start), end: rangeEndOfDay(end, cal: cal), isSingleDay: false)
+    guard range.start <= range.end else { throw RangeParseError.endsBeforeStart(input) }
+    return range
+}
+
+/// One date as written: either already pinned to a day, or a month and day still needing a year.
+private enum DateReference {
+    case fixed(Date)
+    case yearless(month: Int, day: Int)
+
+    /// The next occurrence on or after today — how a lone "march 15" reads.
+    func nextOccurrence(from now: Date, cal: Calendar) -> Date? {
+        switch self {
+        case let .fixed(date):
+            return date
+        case let .yearless(month, day):
+            let year = cal.component(.year, from: now)
+            guard let date = Self.date(year, month, day, cal) else { return nil }
+            return date < cal.startOfDay(for: now) ? Self.date(year + 1, month, day, cal) : date
+        }
+    }
+
+    /// The latest occurrence on or before `end` — how the start of "december 20 to january 5" reads.
+    func latestOccurrence(onOrBefore end: Date, cal: Calendar) -> Date? {
+        switch self {
+        case let .fixed(date):
+            return date
+        case let .yearless(month, day):
+            let year = cal.component(.year, from: end)
+            guard let date = Self.date(year, month, day, cal) else { return nil }
+            return date > end ? Self.date(year - 1, month, day, cal) : date
+        }
+    }
+
+    private static func date(_ year: Int, _ month: Int, _ day: Int, _ cal: Calendar) -> Date? {
+        cal.date(from: DateComponents(year: year, month: month, day: day))
+    }
+}
+
+private func parseDateReference(_ s: String, cal: Calendar, now: Date) -> DateReference? {
     let lower = s.lowercased().trimmingCharacters(in: .whitespaces)
 
     switch lower {
-    case "today": return now
-    case "tomorrow": return cal.date(byAdding: .day, value: 1, to: now)
-    case "yesterday": return cal.date(byAdding: .day, value: -1, to: now)
+    case "today": return .fixed(now)
+    case "tomorrow": return cal.date(byAdding: .day, value: 1, to: now).map(DateReference.fixed)
+    case "yesterday": return cal.date(byAdding: .day, value: -1, to: now).map(DateReference.fixed)
     default: break
     }
 
-    let weekdays = ["sunday": 1, "monday": 2, "tuesday": 3, "wednesday": 4,
-                    "thursday": 5, "friday": 6, "saturday": 7]
     let bare = lower.replacingOccurrences(of: #"^(?:next|this)\s+"#, with: "", options: .regularExpression)
-    if let num = weekdays[bare] {
-        if cal.component(.weekday, from: now) == num { return now }
+    if let num = weekdayNumbers[bare] {
+        if cal.component(.weekday, from: now) == num { return .fixed(now) }
         var dc = DateComponents()
         dc.weekday = num
-        return cal.nextDate(after: now, matching: dc, matchingPolicy: .nextTime)
+        return cal.nextDate(after: now, matching: dc, matchingPolicy: .nextTime).map(DateReference.fixed)
     }
 
-    let months = ["january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6,
-                  "july": 7, "august": 8, "september": 9, "october": 10, "november": 11, "december": 12]
     let parts = lower.split(separator: " ").map(String.init)
-
-    if parts.count == 2, let monthNum = months[parts[0]], let day = Int(parts[1]) {
-        var comps = cal.dateComponents([.year, .month, .day], from: now)
-        comps.month = monthNum
-        comps.day = day
-        if let d = cal.date(from: comps), d < cal.startOfDay(for: now) {
-            comps.year = (comps.year ?? 0) + 1
-        }
-        return cal.date(from: comps)
+    switch parts.count {
+    case 2:
+        guard let month = monthNumbers[parts[0]], let day = Int(parts[1]) else { return nil }
+        return .yearless(month: month, day: day)
+    case 3:
+        var comps = DateComponents()
+        guard applyMonthDayYear(parts, components: &comps) else { return nil }
+        return cal.date(from: comps).map(DateReference.fixed)
+    case 1:
+        return parseNumericDateReference(lower, cal: cal)
+    default:
+        return nil
     }
+}
 
-    if parts.count == 1 {
-        let sep = CharacterSet(charactersIn: "/-")
-        let nums = lower.components(separatedBy: sep)
-        if nums.count == 3, let y = Int(nums[0]), let m = Int(nums[1]), let d = Int(nums[2]) {
-            var comps = DateComponents()
-            comps.year = y
-            comps.month = m
-            comps.day = d
-            return cal.date(from: comps)
-        }
-        if nums.count == 2, let m = Int(nums[0]), let d = Int(nums[1]) {
-            var comps = cal.dateComponents([.year], from: now)
-            comps.month = m
-            comps.day = d
-            if let date = cal.date(from: comps), date < cal.startOfDay(for: now) {
-                comps.year = (comps.year ?? 0) + 1
-            }
-            return cal.date(from: comps)
-        }
+/// "2026-03-15" and "3/10/2027" are fixed; "3/15" and "3-15" still need a year.
+private func parseNumericDateReference(_ token: String, cal: Calendar) -> DateReference? {
+    let nums = token.components(separatedBy: CharacterSet(charactersIn: "/-")).map { Int($0) }
+    switch nums.count {
+    case 3:
+        guard let p0 = nums[0], let p1 = nums[1], let p2 = nums[2] else { return nil }
+        return cal.date(from: numericYearMonthDay(p0, p1, p2)).map(DateReference.fixed)
+    case 2:
+        guard let m = nums[0], let d = nums[1] else { return nil }
+        return .yearless(month: m, day: d)
+    default:
+        return nil
     }
-
-    return nil
 }
 
 // MARK: - Formatting
-
-/// Joins args after index 0 as a range string, falling back to `defaultStr`, and parses it.
-/// Throws a descriptive error rather than returning nil — collapses the common two-line extract-then-guard pattern.
-public func parseRange(trailingArgs args: [String], default defaultStr: String) throws -> ParsedRange {
-    let str = args.count > 1 ? Array(args.dropFirst()).joined(separator: " ") : defaultStr
-    guard let r = parseRange(str) else { throw RangeParseError(input: str) }
-    return r
-}
-
-public struct RangeParseError: LocalizedError {
-    public let input: String
-    public var errorDescription: String? {
-        "unrecognised range: \(input)"
-    }
-}
 
 public func formatRangeDescription(_ range: ParsedRange) -> String {
     let cal = Calendar.current

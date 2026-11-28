@@ -4,9 +4,9 @@
 import Foundation
 import GetClearKit
 
-func handleWhat(args: [String]) async {
+func handleWhat(args: [String]) async throws {
     let rangeStr = args.count > 1 ? Array(args.dropFirst()).joined(separator: " ") : "today"
-    guard let range = parseRange(rangeStr) else { fail("Unrecognised range: \(rangeStr)") }
+    let range = try parseRange(rangeStr)
     let isToday = rangeStr == "today"
     let entries: [ActivityLogEntry]
     var dateUsed = Date()

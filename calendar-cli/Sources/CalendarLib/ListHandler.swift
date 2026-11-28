@@ -15,9 +15,7 @@ public func handleList(
     guard let rangeStr = parsed.bareDateRange else {
         throw CalendarHandlerError("provide a range (e.g. today, week, 7d, \"march 15 to march 20\")")
     }
-    guard let range = parseRange(rangeStr) else {
-        throw CalendarHandlerError("unrecognised range: \(rangeStr)")
-    }
+    let range = try parseRange(rangeStr)
     return try await fetchAndFormat(store: store, calFilter: calFilter, config: config, range: range)
 }
 
@@ -84,18 +82,16 @@ func resolvedIdentifiers(calFilter: String?, config: CalendarConfig, store: any 
 /// silently falls back to the default.
 func resolvedRange(_ rangeStr: String?) throws -> ParsedRange {
     guard let rangeStr else { return literalRange("30d") }
-    guard let r = parseRange(rangeStr) else {
-        throw CalendarHandlerError("unrecognised range: \(rangeStr)")
-    }
-    return r
+    return try parseRange(rangeStr)
 }
 
 /// Parses a hardcoded range literal ("today", "week", "30d", "90d", …) that must always
 /// succeed — never user input. Crashes with a clear message if it doesn't, since that would
 /// mean the literal itself is wrong, not a runtime data problem worth a thrown error.
 func literalRange(_ s: String) -> ParsedRange {
-    guard let r = parseRange(s) else {
-        preconditionFailure("'\(s)' is a hardcoded range literal and must always parse")
+    do {
+        return try parseRange(s)
+    } catch {
+        preconditionFailure("'\(s)' is a hardcoded range literal and must always parse: \(error)")
     }
-    return r
 }

@@ -1,5 +1,6 @@
 import CalendarLib
 import Foundation
+import GetClearKit
 import Testing
 
 @Suite("handleFind")
@@ -44,9 +45,8 @@ struct FindHandlerTests {
 
     @Test("throws an unrecognised-range message instead of absorbing it into the query")
     func throwsForUnrecognisedRange() async {
-        let err = await #expect(throws: CalendarHandlerError.self) {
+        await #expect(throws: RangeParseError.unrecognised("not a range")) {
             try await handleFind(args: ["find", "dentist", "not", "a", "range"], store: store, calFilter: nil, config: config)
         }
-        #expect(err?.description.contains("not a range") == true)
     }
 }

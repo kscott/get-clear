@@ -164,7 +164,7 @@ struct ActivityLogReaderTests {
                 #"{"ts":"\#(ts3)","tool":"reminders","cmd":"add","desc":"Review PR","container":"Ibotta"}"#
             ].joined(separator: "\n") + "\n"
             try? content.write(to: file, atomically: true, encoding: .utf8)
-            todayRange = parseRange("today")
+            todayRange = try? parseRange("today")
         }
 
         @Test("reads all 3 entries when no tool filter")
@@ -193,7 +193,7 @@ struct ActivityLogReaderTests {
     struct MalformedLines {
         let entries: [ActivityLogEntry]
 
-        init() {
+        init() throws {
             let tempDir = uniqueTempDir()
             try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
             let today = ISO8601DateFormatter.logFileDateString(Date())
@@ -209,7 +209,7 @@ struct ActivityLogReaderTests {
                 #"{"ts":"\#(tsBad2)","tool":"reminders","cmd":"done","desc":"","container":null}"#
             ].joined(separator: "\n") + "\n"
             try? content.write(to: file, atomically: true, encoding: .utf8)
-            let range = parseRange("today")!
+            let range = try parseRange("today")
             entries = ActivityLogReader.entries(in: range.start ... range.end, tool: nil, baseDirectory: tempDir)
         }
 
@@ -235,7 +235,7 @@ struct ActivityLogReaderTests {
             let tsStr = ISO8601DateFormatter().string(from: twoHoursAgo)
             let line = #"{"ts":"\#(tsStr)","tool":"reminders","cmd":"done","desc":"Late night task","container":null}"# + "\n"
             try? line.write(to: file, atomically: true, encoding: .utf8)
-            let todayRange = try #require(parseRange("today"))
+            let todayRange = try parseRange("today")
             let result = ActivityLogReader.entriesForDisplay(
                 in: todayRange.start ... todayRange.end, now: now, baseDirectory: tempDir
             )
@@ -253,7 +253,7 @@ struct ActivityLogReaderTests {
             let tsStr = ISO8601DateFormatter().string(from: twoHoursAgo)
             let line = #"{"ts":"\#(tsStr)","tool":"reminders","cmd":"done","desc":"Late night task","container":null}"# + "\n"
             try? line.write(to: file, atomically: true, encoding: .utf8)
-            let todayRange = try #require(parseRange("today"))
+            let todayRange = try parseRange("today")
             let result = ActivityLogReader.entriesForDisplay(
                 in: todayRange.start ... todayRange.end, now: now, baseDirectory: tempDir
             )
@@ -271,7 +271,7 @@ struct ActivityLogReaderTests {
             let tsStr = ISO8601DateFormatter().string(from: fourHoursAgo)
             let line = #"{"ts":"\#(tsStr)","tool":"reminders","cmd":"done","desc":"Old task","container":null}"# + "\n"
             try? line.write(to: file, atomically: true, encoding: .utf8)
-            let todayRange = try #require(parseRange("today"))
+            let todayRange = try parseRange("today")
             let result = ActivityLogReader.entriesForDisplay(
                 in: todayRange.start ... todayRange.end, now: now, baseDirectory: tempDir
             )

@@ -16,7 +16,7 @@ await runCLI(args: args, identity: identity, usage: usage) { command, args in
 
     do {
         switch command {
-        case .what: print(handleWhat(args: args))
+        case .what: try print(handleWhat(args: args))
         case .send:
             let sender = await makeMessageSender()
             try await print(handleSend(args: args, sender: sender))
