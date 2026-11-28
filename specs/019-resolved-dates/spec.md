@@ -81,13 +81,13 @@ Every empty-result message follows one pattern: what's missing, then when (FR-00
 
 ---
 
-### User Story 3 — Just after midnight, "today" is still the day that just ended (Priority: P2)
+### User Story 3 — Just after midnight, each phrase gets the common-sense day (Priority: P2)
 
 Between midnight and 2am, each phrase gets the common-sense reading for what the person wants from it (FR-009 is the full table). At 12:30am on Saturday, `tomorrow` means Saturday. Looking at the day the person is still in (`reminders today`, `what`) means Friday, since its unfinished work is still real. Creating something "today", or with a bare time, means Saturday, since a Friday due date would be overdue at birth. `calendar today` and spans stay on Saturday, since Friday's events are over.
 
 **Why this priority**: This is the new behavior. It depends on Stories 1 and 2: without the confirmation, the window would be a hidden cutoff, the kind #211 removed.
 
-**Independent Test**: With the clock pinned to Saturday, Nov 28, 2026 at 12:30am, resolve each relative form and check it counts from Friday, Nov 27. Pin to 2:00am and check every form counts from Saturday.
+**Independent Test**: With the clock pinned to Saturday, Nov 28, 2026 at 12:30am, resolve each row of the FR-009 table and check its stated answer. Pin to 2:00am and check every form gets its normal answer.
 
 **Acceptance Scenarios** (now is Saturday, Nov 28, 2026, 12:30am unless stated):
 
@@ -95,8 +95,10 @@ Between midnight and 2am, each phrase gets the common-sense reading for what the
 2. **Given** `reminders add "Call Bob" today`, **When** it runs, **Then** it is due Sat, Nov 28. A Friday due date would be overdue at creation.
 3. **Given** `reminders add "Call Bob" saturday`, **When** it runs, **Then** it is due Sat, Nov 28. Today counts as Friday, so the next Saturday after today is the one just begun.
 4. **Given** `reminders add "Call Bob" november 28`, **When** it runs, **Then** it is due Sat, Nov 28, 2026. The next Nov 28 after Friday, Nov 27 is the one just begun.
-5. **Given** `calendar today`, **When** it runs, **Then** it shows Saturday, Nov 28.6. **Given** `get-clear what` (no range) or `get-clear what today`, **When** it runs, **Then** it shows Friday, Nov 27's activity and names that day: the day the person is still in.
-7. **Given** `reminders add "Call Bob" 3pm` (a bare time, meaning today at 3pm), **When** it runs, **Then** it is due Sat, Nov 28 at 3pm, following the creating-`today` row.8. **Given** `reminders add "Call Bob" 2026-11-28` or `november 28 2026`, **When** it runs, **Then** it is due Sat, Nov 28, 2026. Explicit dates are not affected.
+5. **Given** `calendar today`, **When** it runs, **Then** it shows Saturday, Nov 28.
+6. **Given** `get-clear what` (no range) or `get-clear what today`, **When** it runs, **Then** it shows Friday, Nov 27's activity and names that day: the day the person is still in.
+7. **Given** `reminders add "Call Bob" 3pm` (a bare time, meaning today at 3pm), **When** it runs, **Then** it is due Sat, Nov 28 at 3pm, following the creating-`today` row.
+8. **Given** `reminders add "Call Bob" 2026-11-28` or `november 28 2026`, **When** it runs, **Then** it is due Sat, Nov 28, 2026. Explicit dates are not affected.
 9. **Given** `get-clear what yesterday`, **When** it runs, **Then** it shows Thu, Nov 26, looking back from Friday night.
 10. **Given** the same commands at exactly 2:00am, **When** they run, **Then** every form counts from Saturday, Nov 28 (`tomorrow` = Sun, Nov 29).
 11. **Given** `reminders today` (planned command), **When** it runs, **Then** it shows the reminders due Fri, Nov 27, including the unfinished ones, and names that day.
@@ -120,7 +122,8 @@ A reminder whose due date or time has already passed when it's created (or chang
 2. **Given** `reminders add "Call Dave" today 3pm`, **When** it runs, **Then** the same refusal.
 3. **Given** `reminders add "Call Dave" yesterday` or `reminders add "Call Dave" 2026-11-01`, **When** it runs, **Then** nothing is created and it fails, naming the date as already past.
 4. **Given** `reminders change "Call Dave" due 3pm`, **When** it runs, **Then** the reminder is unchanged and the same refusal is shown.
-5. **Given** `reminders add "Call Dave" today` (no time), **When** it runs, **Then** it's created due today. A date-only due today isn't overdue until the day ends, at any hour.6. **Given** `reminders add "Call Dave" 5pm`, **When** it runs, **Then** it's created due Sat, Nov 28 at 5pm.
+5. **Given** `reminders add "Call Dave" today` (no time), **When** it runs, **Then** it's created due today. A date-only due today isn't overdue until the day ends, at any hour.
+6. **Given** `reminders add "Call Dave" 5pm`, **When** it runs, **Then** it's created due Sat, Nov 28 at 5pm.
 7. **Given** `calendar add "Standup" today 9am`, **When** it runs, **Then** the event is created. A past calendar event is a legitimate record, so this rule is reminders-only.
 8. **Given** now is 12:30am and `reminders add "Call Dave" today 12:15am`, **When** it runs, **Then** it's refused: `12:15am has already passed today. Use a later time, or "tomorrow 12:15am".`
 
@@ -128,7 +131,7 @@ A reminder whose due date or time has already passed when it's created (or chang
 
 ### Edge Cases
 
-- **Exactly 2:00:00am** counts as after the window (Story 3, scenario 8). The window is 00:00:00–01:59:59.
+- **Exactly 2:00:00am** counts as after the window (Story 3, scenario 10). The window is 00:00:00–01:59:59.
 - **A range just after midnight**: `what monday to friday` at 1am Saturday counts from Friday. The end, `friday`, is the next Friday after Friday (Dec 4), and the start is the latest Monday on or before it (Nov 30). The header shows those dates.
 - **A relative date with a time** (`tomorrow 9am` at 1am Saturday) is Sat, Nov 28 at 9am: the day word uses the window and the time is attached to that day.
 - **`today` with a time inside the window** (`today 9pm` at 1am Saturday) is Sat, Nov 28 at 9pm. `today 1:30am` at 1am is half an hour away, so it's accepted.
@@ -252,14 +255,14 @@ The window is judged per phrase, by what the person wants from it, not derived f
 
 ### Functional Requirements — Scope
 
-- **FR-015**: No new commands, keywords, or flags. The window has no off switch in this feature; a config setting, if wanted, is a follow-up.
-- **FR-016**: The #211 meanings are unchanged outside the window.
+- **FR-015**: No new commands or flags. The only new vocabulary is the `year` spans (FR-009b). The window has no off switch in this feature; a config setting, if wanted, is a follow-up.
+- **FR-016**: Outside the window, the #211 meanings are unchanged except for FR-022.
 
 ### Key Entities
 
 - **Resolved date**: A day the suite worked out from typed text (with an optional time). Has one display form (FR-001).
 - **Resolved range**: A start and end day worked out from typed text. Has one display form (FR-004).
-- **Night-owl window**: The span of local wall-clock time (00:00–01:59) during which the typed day words `tomorrow`, `yesterday`, weekday names, and yearless dates count from the previous calendar day. `today` and bare times are outside it. One named boundary.
+- **Night-owl window**: The span of local wall-clock time (00:00–01:59) during which each phrase resolves per the FR-009 table: some count from the previous calendar day, others stay on the calendar date. One named boundary.
 
 ---
 
@@ -269,10 +272,9 @@ The window is judged per phrase, by what the person wants from it, not derived f
 
 - **SC-001**: Every row of the FR-005 and FR-006 tables produces exactly its stated output on a pinned clock. Wherever a date could surprise (FR-002), the output alone tells a reader the exact date, with no ambiguity about the year.
 - **SC-002**: Zero outputs echo a typed range in place of the resolved dates.
-- **SC-003**: Every relative form in FR-009 gives the previous-day answer at 00:00 and 01:59, and the normal answer at 02:00, verified with pinned clocks.
-- **SC-004**: Every row of the FR-009 table gives its stated answer at 00:00 and 01:59 and the normal answer at 02:00, and every form in FR-010 gives the same answer inside and outside the window.
-- **SC-006**: No reminder is ever created or changed to a due date or time that has already passed. Verified with pinned clocks across bare times, `today <time>`, `yesterday`, and explicit past dates, inside and outside the night-owl window.
-- **SC-005**: One shared definition of the date form and one of the window boundary. A search of the tool Libs finds no other formatter used for resolved dates.
+- **SC-003**: Every row of the FR-009 and FR-009a tables gives its stated answer at 00:00 and 01:59 and the normal answer at 02:00, and every form in FR-010 gives the same answer inside and outside the window. Verified with pinned clocks, including a Sunday-start week.
+- **SC-004**: No reminder is ever created or changed to a due date or time that has already passed. Verified with pinned clocks across bare times, `today <time>`, `yesterday`, explicit past dates, and the FR-020a table, inside and outside the night-owl window.
+- **SC-005**: One shared definition of the date form, one of the friendly-or-specific choice, and one of the window boundary. A search of the tool Libs finds no other date formatter.
 
 ---
 
