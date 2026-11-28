@@ -14,7 +14,9 @@ Get Clear now makes deliberate assumptions about what a date means (#209, #211, 
 - A weekday or a date with no year means **the next one after today, never today**. On a Tuesday, `tuesday` is a week out; on March 15, `march 15` is next year.
 - In `X to Y`, the end resolves first and the start is the latest one on or before it. So `november 20 to november 28` said on Nov 28 is next year's.
 
-Each rule is right on its own terms, but the output mostly hides what it decided. Verified against 1.4.1 on 2026-11-28:
+The weekday rule holds up. The yearless-date half doesn't: a date is a name you might be reading off something, and `call mom nov 28` on her birthday means today. This feature changes it (FR-022): during normal hours, a yearless date that is today means today. That also removes the range year jump, since `nov 20 to nov 28` on Nov 28 now ends today.
+
+The output mostly hides what was decided. Verified against 1.4.1 on 2026-11-28:
 
 | Command | Prints today | What's hidden |
 |---|---|---|
@@ -34,39 +36,48 @@ The two parts ship together because the window is only safe if its result is vis
 
 The actors are the **person** typing commands at a terminal and **Claude** issuing commands on the person's behalf (design.md: two equal modes). Both must be able to see, in the output alone, which date a command chose.
 
-### User Story 1 — Every resolved date is shown in full (Priority: P1)
+### User Story 1 — Friendly by default, specific when the date could surprise (Priority: P1)
 
-When a command turns typed text into a date (a reminder's due date, an event's date), its confirmation shows that date in the suite's one form: weekday, month, and day, plus the year whenever it isn't the current year.
+Output keeps the words a person would use (`today`, `Friday`, `this week`, `next week`) when the date is what anyone would assume. It switches to the specific date when the date could surprise: the night-owl window applied, the date moved to next week or next year, the person typed an explicit date, or a range crosses into another year (FR-002). "When the time is confusing, then we need specifics. Otherwise, be friendly." (Ken)
 
-**Why this priority**: This is what makes the #211 rules safe. A date that moved to next week or next year must be visible as such.
+**Why this priority**: Specifics everywhere read like a log file and lose the plain-English register the suite is built on. Relative words everywhere hide exactly the moves (next week, next year, the window) that need to be seen.
 
-**Independent Test**: On a known date, run `reminders add`, `reminders change`, and `calendar add` with a weekday, a yearless date that moves to next year, and an explicit date. Each confirmation shows the weekday, and shows the year exactly when it isn't the current year.
+**Independent Test**: On a pinned date, run each command in the FR-005 table. Every output matches its row.
 
-**Acceptance Scenarios** (today is Saturday, Nov 28, 2026):
+**Acceptance Scenarios** (now is Saturday, Nov 28, 2026, 4pm, unless stated):
 
-1. **Given** the command `reminders add "Pay rent" friday`, **When** it runs, **Then** the confirmation includes `due Fri, Dec 4`.
-2. **Given** the command `reminders add "Pay rent" november 28`, **When** it runs, **Then** the confirmation includes `due Sun, Nov 28, 2027`. The year is shown because the date isn't in 2026.
-3. **Given** the command `calendar add "Dentist" march 15 2pm`, **When** it runs, **Then** the confirmation includes `Mon, Mar 15, 2027` and the time.
-4. **Given** the command `reminders change "Pay rent" due tuesday`, **When** it runs, **Then** the confirmation includes `due → Tue, Dec 1`.
-5. **Given** a date with a time (`reminders add "Call" tomorrow 3pm`), **When** it runs, **Then** the confirmation includes the date in the suite form and the time.
+1. **Given** `reminders add "Call" friday`, **When** it runs, **Then** the confirmation says `due Friday`.
+2. **Given** `reminders add "Call" saturday`, **When** it runs, **Then** the confirmation says `due Sat, Dec 5`, because the date moved to next week.
+3. **Given** `reminders add "Call" march 15`, **When** it runs, **Then** the confirmation says `due Mon, Mar 15, 2027`, because it's next year.
+4. **Given** `reminders add "Call" dec 4`, **When** it runs, **Then** the confirmation says `due Fri, Dec 4`, because the person typed a date.
+5. **Given** `reminders add "Call" tomorrow 3pm`, **When** it runs, **Then** the confirmation says `due tomorrow at 3:00 PM`.
+6. **Given** now is 12:30am Saturday and `reminders add "Call" tomorrow`, **When** it runs, **Then** the confirmation says `due Sat, Nov 28`, because the window applied.
 
 ---
 
-### User Story 2 — Every searched range says which dates it covered (Priority: P1)
+### User Story 2 — One date form everywhere (Priority: P1)
 
-When a command searches a range the person typed (`what`, `recap`, `calendar list`, and `calendar find`, `show`, `remove` with a range), its header or empty-result message states the dates it searched, in the suite form. It does not repeat the typed text.
+Wherever the suite shows a specific date, it uses one form: abbreviated weekday, month, and day, plus the year when it isn't this year (`Sat, Nov 28`, `Mon, Mar 15, 2027`). That covers confirmations, empty-result messages, `what` and `recap` headers, `reminders list` and `show` rows, and calendar day headers. A date stored in Reminders and a date just typed look the same.
 
-**Why this priority**: A range that moved to next year searches the wrong dates without saying so. "Nothing recorded" is misleading when nothing was searched in the period the person meant.
+**Why this priority**: Two forms for the same date (a confirmation saying `Sat, Nov 28` above a list row saying `Nov 28, 2026`) is the inconsistency this feature exists to remove (Ken: "make dates consistent").
 
-**Independent Test**: On Nov 28, 2026, run `get-clear what "nov 20 to nov 28"` and `calendar list "nov 20 to nov 28"`. Both state `Nov 20 – Nov 28, 2027`.
+**Independent Test**: Add a reminder, then list it and show it. The due date reads the same in all three.
 
-**Acceptance Scenarios** (today is Saturday, Nov 28, 2026):
+**Acceptance Scenarios** (now is Saturday, Nov 28, 2026):
 
-1. **Given** `get-clear what "nov 20 to nov 28"`, **When** nothing is recorded, **Then** the message names the range searched, `Sat, Nov 20 – Sun, Nov 28, 2027` (form per FR-004), not the typed words.
-2. **Given** `calendar list "nov 20 to today"`, **When** it runs, **Then** the header or empty message names `Nov 20 – Nov 28` with no year, since both ends are in 2026.
-3. **Given** `calendar list "december 20 to january 5"`, **When** it runs, **Then** the range shows both years (`Dec 20, 2026 – Jan 5, 2027`).
-4. **Given** a single-day range (`get-clear what friday`), **When** it runs, **Then** the day is named in the suite form (`Fri, Dec 4`).
-5. **Given** `what` or `recap` with no range (the default "today"), **When** it runs, **Then** it names the day it showed. This already happens for the "last active day" fallback (spec 001) and becomes the rule.
+1. **Given** a reminder due Fri, Dec 4, **When** `reminders list` and `reminders show` run, **Then** both show `Fri, Dec 4` (with the time when there is one).
+2. **Given** events on two days, **When** `calendar list week` runs, **Then** the day headers read `Sat, Nov 28` and `Sun, Nov 29`.
+3. **Given** a range across years (`calendar list "dec 20 to jan 5"`), **When** it runs, **Then** it's shown as `Dec 20, 2026 – Jan 5, 2027`.
+
+---
+
+### User Story 2b — Every empty result says what and when, in one order (Priority: P1)
+
+Every empty-result message follows one pattern: what's missing, then when (FR-006). The "when" follows Story 1: friendly words unless the date could surprise. Nothing echoes the raw typed text. A search names what it searched for.
+
+**Independent Test**: Run every row of the FR-006 table on a pinned clock; each output matches.
+
+**Acceptance Scenarios**: the FR-006 table, row by row.
 
 ---
 
@@ -124,7 +135,7 @@ A reminder whose due date or time has already passed when it's created (or chang
 - **`today` and `tomorrow` agree for two hours**: between midnight and 2am, both mean the calendar day that just began. `today` because it's an explicit reading, `tomorrow` because the window stops it skipping a day.
 - **`yesterday` inside the window** looks back from the previous day (Thu, Nov 26 at 1am Saturday). It is the one word that points at a day that's over, because looking back is what it's for. That's useful for `what` and `recap`. As a reminder's due date it's refused (FR-017), like any past date.
 - **Daylight-saving night**: the window is wall-clock 00:00–01:59 local. On a night when 2am is skipped or repeated, it ends when the local clock first reads 2:00.
-- **Stored dates shown later** (`reminders list`, `calendar list` rows, `reminders show`) display dates that already exist; they are not resolved from typed text. They are out of scope for the format rule unless they share the code path (see Assumptions).
+- **Stored dates** (`reminders list`, `reminders show`, calendar rows and day headers) use the same form as resolved dates (FR-001). A date reads the same whether it was just typed or read from the store.
 - **Claude-driven use**: Claude reads the confirmation like a person does. The suite form must be unambiguous enough that Claude can repeat it back ("I set it for Sat, Nov 28") without recomputing.
 
 ---
@@ -133,17 +144,50 @@ A reminder whose due date or time has already passed when it's created (or chang
 
 ### Functional Requirements — The date form
 
-- **FR-001**: The suite MUST have one form for showing a date it resolved from typed text: abbreviated weekday, abbreviated month, and day of month, plus the four-digit year whenever the date's year differs from the current year. Examples: `Sat, Nov 28`, `Mon, Mar 15, 2027`.
-- **FR-002**: When a resolved date carries a time, the time MUST follow the date in the form the tools already use for times.
-- **FR-003**: The form MUST be defined once, in shared suite infrastructure, and used by every command in FR-005 to FR-008. No tool may format resolved dates its own way.
-- **FR-004**: A resolved range MUST be shown as `<start> – <end>` using FR-001's form for each end, except that when both ends are in the same year, the year is shown once, after the end, and only if it isn't the current year (`Nov 20 – Nov 28, 2027`). Whether each end carries its weekday in a range is settled in the plan, with the single-day form (FR-001) always carrying it. A range across two years shows both years.
+- **FR-001**: Every specific date the suite shows, stored or just resolved, MUST use one form: abbreviated weekday, abbreviated month, and day of month, plus the four-digit year when it isn't the current year (`Sat, Nov 28`, `Mon, Mar 15, 2027`). A time follows as `at 3:00 PM`. This replaces the suite's current six formats, including `reminders list` / `show` rows and calendar day headers.
+- **FR-002**: Output MUST use the friendly relative word (`today`, `tomorrow`, `Friday`, `this week`, `next week`, `last week`, `in the next 30 days`) when the date is what anyone would assume. It MUST use the specific date (FR-001) when the date could surprise:
+  - the night-owl window applied
+  - a weekday moved to next week, or a yearless date moved to next year
+  - the person typed an explicit date
+  - a range crosses into another year
+- **FR-003**: The form and the friendly-or-specific choice MUST each be defined once, in shared suite infrastructure. No tool may format dates its own way.
+- **FR-004**: A range of specific dates MUST be shown as `<start> – <end>` without weekdays. The year is shown only when it isn't the current year: once, after the end, when both ends share it (`Nov 20 – Nov 28, 2027`), and on both ends when they differ (`Dec 20, 2026 – Jan 5, 2027`).
 
-### Functional Requirements — Where it's shown
+### Functional Requirements — What's shown
 
-- **FR-005**: `reminders add` and `reminders change` MUST show the resolved due date in FR-001's form in their confirmation.
-- **FR-006**: `calendar add` MUST show the resolved start (and end, when given) in FR-001's form in its confirmation.
-- **FR-007**: `what` (in every tool and in `get-clear`) and `get-clear recap` MUST name the range they searched in FR-001/FR-004's form, in every output: entries found, nothing recorded, and the last-active-day fallback. They MUST NOT echo the typed text in place of the resolved dates.
-- **FR-008**: `calendar list`, and `calendar find` / `show` / `remove` when given a range, MUST name the range they searched in FR-001/FR-004's form in their empty-result message.
+- **FR-005**: Confirmations MUST state the resolved date per FR-001/FR-002. At 4pm Saturday, Nov 28, 2026:
+
+  | Command | Confirmation says |
+  |---|---|
+  | `reminders add "Call" friday` | `due Friday` |
+  | `reminders add "Call" saturday` | `due Sat, Dec 5` (moved to next week) |
+  | `reminders add "Call" march 15` | `due Mon, Mar 15, 2027` (next year) |
+  | `reminders add "Call" dec 4` | `due Fri, Dec 4` (typed date) |
+  | `reminders add "Call" tomorrow 3pm` | `due tomorrow at 3:00 PM` |
+  | `reminders change "Call" due tuesday` | `due → Tuesday` |
+  | `calendar add "Dentist" march 15 2pm` | `Mon, Mar 15, 2027 at 2:00 PM` |
+
+- **FR-006**: Every empty-result message MUST read *what's missing, then when*, with no raw typed text. A search names what it searched for. At 4pm Saturday, Nov 28, 2026, unless noted:
+
+  | Command | Message |
+  |---|---|
+  | `get-clear what` | `Nothing recorded so far today.` |
+  | `get-clear what` at 1am Sat | `Nothing recorded Fri, Nov 27.` |
+  | `get-clear what "nov 20 to nov 28"` | `Nothing recorded Nov 20 – Nov 28.` |
+  | `calendar what friday` | `Nothing recorded in calendar Friday.` |
+  | `calendar what saturday` (next week) | `Nothing recorded in calendar Sat, Dec 5.` |
+  | `get-clear recap` | `Quiet so far. Ready for the next thing.` |
+  | `get-clear recap "last week"` | `Nothing recorded last week.` |
+  | `calendar today` | `No events today.` |
+  | `calendar week` | `No events this week.` |
+  | `calendar list "nov 20 to nov 28"` | `No events Nov 20 – Nov 28.` |
+  | `calendar list "dec 20 to jan 5"` | `No events Dec 20, 2026 – Jan 5, 2027.` |
+  | `calendar find dentist "next week"` | `No events matching 'dentist' next week.` |
+  | `calendar show Planning friday` | `No event matching 'Planning' Friday.` |
+  | `calendar show Planning` (default 30 days) | `No event matching 'Planning' in the next 30 days.` |
+
+- **FR-007**: `what` (every tool and `get-clear`) and `get-clear recap` headers MUST follow FR-001/FR-002 when they show entries: a day header is the friendly word when it's today, or the specific date otherwise.
+- **FR-008**: `calendar show` and `remove` searches are by event title. Their miss messages MUST say so (`No event matching 'X' …`), the same way `find` does, so an event title isn't mistaken for a calendar name.
 
 ### Functional Requirements — The night-owl window
 
@@ -188,6 +232,11 @@ The window is judged per phrase, by what the person wants from it, not derived f
 - **FR-020**: A date-only due date of today MUST be accepted at any hour; it isn't overdue until the day ends.
 - **FR-021**: This rule MUST NOT apply to `calendar add`, where a past event is a legitimate record.
 
+### Functional Requirements — Yearless dates and the clock
+
+- **FR-022**: Outside the night-owl window, a yearless date that is today MUST mean today, not next year (this reverses that half of #211). `call mom nov 28` on Nov 28 is due today; `nov 20 to nov 28` on Nov 28 ends today. A yearless date already past this year still means next year. Weekday names keep the #211 rule: `saturday` on a Saturday is next week, and `monday to saturday` said on a Saturday is Mon, Nov 30 – Sat, Dec 5.
+- **FR-023**: Each command MUST read the clock once, at the start, and use that one reading for every date it resolves, checks, and shows. The clock (now and calendar) is passed in, so tests can pin it; no command calls the system clock again mid-way.
+
 ### Functional Requirements — Scope
 
 - **FR-015**: No new commands, keywords, or flags. The window has no off switch in this feature; a config setting, if wanted, is a follow-up.
@@ -205,7 +254,7 @@ The window is judged per phrase, by what the person wants from it, not derived f
 
 ### Measurable Outcomes
 
-- **SC-001**: For every command in FR-005 to FR-008, the output alone tells a reader the exact date or dates the command used, with no ambiguity about the year. Verified by a table of commands run on pinned dates.
+- **SC-001**: Every row of the FR-005 and FR-006 tables produces exactly its stated output on a pinned clock. Wherever a date could surprise (FR-002), the output alone tells a reader the exact date, with no ambiguity about the year.
 - **SC-002**: Zero outputs echo a typed range in place of the resolved dates.
 - **SC-003**: Every relative form in FR-009 gives the previous-day answer at 00:00 and 01:59, and the normal answer at 02:00, verified with pinned clocks.
 - **SC-004**: Every row of the FR-009 table gives its stated answer at 00:00 and 01:59 and the normal answer at 02:00, and every form in FR-010 gives the same answer inside and outside the window.
@@ -219,6 +268,11 @@ The window is judged per phrase, by what the person wants from it, not derived f
 - **Window ends at 2am**, not 4am. It should cover people still up and end well before early risers.
 - **No explanatory note.** The output shows the date it chose and nothing about why. "I hate the note."
 - **Common sense per phrase, not one rule.** "You are applying too much strictness on when to use common sense. The phrase using 'today' is important." The FR-009 table decides each phrase by what the person wants from it. Looking at the day you're in (`reminders today`, `what`) uses the previous day, because the explicit time can slip your mind and that day's unfinished work is still real. Creating "today" or with a bare time uses the calendar day, because nothing should be overdue at birth. `calendar today` and spans use the calendar day, because the events are over.
+- **Friendly by default, specific when the date could surprise.** "We're losing all relative date statements — that feels like a loss that isn't desired. When the time is confusing, then we need specifics. Otherwise, be friendly." (FR-002)
+- **One date form everywhere, stored or resolved.** "Make dates consistent." (FR-001)
+- **Empty messages: what's missing, then when**, in one order across every command (FR-006).
+- **A yearless date that is today means today** during normal hours (FR-022). "The yearless date is more properly assumed to be current." Weekday names keep next-week; `monday to saturday` on a Saturday "starts in 2 days and extends."
+- **The clock is read once per command and passed in** (FR-023).
 - **Spans get the same smarts at their turnover.** Week, month, and year (the latter new as a span) follow FR-009a: looking ahead gives the new unit, looking back gives the one you're still in, and `next` never skips a unit. The week's turnover follows the machine's first-day-of-week setting.
 - **`reminders today` is decided now** (Friday at 1am Saturday). The command is coming, and its meaning has to make sense when it lands.
 - **Views stay on the calendar date.** `calendar today`, spans, and the default `what` / `recap` range never shift, because showing nothing pending is never the common-sense reading.
@@ -230,13 +284,14 @@ The window is judged per phrase, by what the person wants from it, not derived f
 
 - Month and weekday names follow the system locale, as the tools do today. The examples are en_US.
 - "Current year" is the year of today's calendar date, not shifted by the window.
-- The format rule covers dates resolved from typed text. Listing views that show stored dates keep their current formats, though the plan may move them onto the same formatter if they share the code.
+- The one date form covers every date the suite shows, stored or resolved (Ken: "make dates consistent").
 - The activity log's "last active day" fallback (spec 001) already names the day it chose. This feature makes that the general rule and gives it the suite form.
 - `calendar add`'s separate time reader (#212) is unchanged here; only its confirmation output is in scope.
 
 ## Out of Scope
 
-- Changing which date a phrase means outside the window (settled in #211).
+- Changing which date a phrase means outside the window, beyond FR-022 (a yearless date that is today means today). Everything else stays as settled in #211.
+- `reminders change "X" due 3pm`: whether a bare time keeps the reminder's existing day or means today. Ken wants to discuss it separately; until then, the current behavior (keep the day, replace the time) stays.
 - A setting to turn the window off or move its boundary.
 - The time-grammar unification, recurrence weekday table, and "is today" string checks (#212), except where FR-007 needs to know what range was searched.
 - The `get-clear update` stale-check bug (#213).
