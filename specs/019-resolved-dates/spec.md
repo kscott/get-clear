@@ -2,7 +2,7 @@
 
 **Feature Branch**: `019-resolved-dates`
 **Created**: 2026-11-28
-**Status**: Draft
+**Status**: Implemented (2026-11-28, branch `019-resolved-dates`)
 **Input**: User description: "Dates say what they resolved to, plus a night-owl window. (1) Every command that turns a date or range the user typed into an actual date shows the result in its confirmation or header, in one suite-wide form: weekday + month + day, plus the year whenever it isn't the current year. (2) Before 2am, relative day words — today, tomorrow, yesterday, weekday names, and dates without a year — count from the previous calendar day, because it's easier to lose track of time late at night than of the date. A bare time, a date with an explicit year, and an ISO date are not affected. The confirmation is what makes every such assumption safe, including the #211 rules."
 
 ---

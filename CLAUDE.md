@@ -129,7 +129,7 @@ Use `scripts/bump-version <suite-version> [tool:version ...]` to bump. Never edi
 - Contacts framework access via AppleContactKit boundary only; no writes
 - Shared CLI argument parser in GetClearKit (`CommandArguments.swift`, spec 015) — per-command `CommandShape`; tools declare shapes, not parsers
 - Spec 018: `Get Clear.app` whose main executable is an `SMAppService` launchd agent holding the privacy identity; commands inside the app reach it over XPC (`HelperXPC`), dev builds access stores directly (`AccessRoute`). ServiceManagement only in `GetClearApp`, Security (`SecStaticCode`) only in `get-clear`'s `SelfUpdater`. New store method = enum case in the Lib's `*HelperRequest` + `Remote*Store` + `dispatch*Request`
-- Spec 019 (planned): every command reads one `Clock` (GetClearKit) and passes it down; callers pass an `Outlook` (`.ahead` / `.back`) for the 2am night-owl window. `DateDisplay` is the only display date/time formatter; `ActivityQuery` is the one `what` / `recap` preamble
+- Spec 019: every command reads one `Clock` (GetClearKit) and passes it down; only entry-point handlers default to `Clock.system`. Callers pass an `Outlook` (`.ahead` / `.back`) for the 2am night-owl window. `DateDisplay` is the only display date/time formatter (friendly words unless a date could surprise); `ActivityQuery` is the one `what` / `recap` preamble; reminders refuse a due date already passed (`DueDateCheck`). Tests pin clocks with `pinnedClock` from each target's `Fixtures.swift`
 
 ## Recent Changes
 - 015-argument-shape: Added Swift 6.0 (swift-tools-version: 6.0, language mode v5) + GetClearKit (new parser lives here); Swift Testing (toolchain-bundled)
