@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
-# bump-version — update the Get Clear suite version and trigger a release build
+# bump-version — update the Get Clear suite version and cut the release
 #
 # Always updates suiteVersion in all Version.swift files.
 # Optionally updates builtVersion for specific tools.
+# Then commits and pushes main, waits for CI on that commit, runs the
+# "Build and Release PKG" workflow, and waits for it to publish.
+#
+# Run it on main, with a clean tree, after the work being released is merged
+# and CI is green. See get-clear-versioning.md, "Cutting a release".
 #
 # Usage:
 #   ./scripts/bump-version <suite-version> [tool:version ...]
@@ -36,6 +41,21 @@ OLD_SUITE=$(cat VERSION)
 if [[ "$NEW_SUITE" == "$OLD_SUITE" && ${#TOOL_VERSIONS[@]} -eq 0 ]]; then
   echo "Already at $NEW_SUITE — nothing to do."
   exit 0
+fi
+
+# A release is cut from main as it is on GitHub: nothing local-only, nothing uncommitted.
+if [[ "$(git branch --show-current)" != "main" ]]; then
+  echo "Not on main. Merge the work first, then run this from main."
+  exit 1
+fi
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "Uncommitted changes. Commit or stash them first."
+  exit 1
+fi
+git fetch -q origin main
+if [[ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]]; then
+  echo "Local main differs from origin/main. Pull or push first."
+  exit 1
 fi
 
 TOOL_NAMES=(reminders calendar contacts mail text)
@@ -119,10 +139,55 @@ done
 
 git commit -m "Bump suite version to $NEW_SUITE"
 git push origin main
+SHA=$(git rev-parse HEAD)
+
+# ── Wait for CI on the bump commit ────────────────────────────────────────────
+
+REPO=kscott/get-clear
+
+# Prints the id of the newest run of workflow $1 that satisfies jq filter $2, waiting
+# up to two minutes for GitHub to register it.
+await_run() {
+  local id=""
+  for _ in $(seq 1 24); do
+    id=$(gh run list --repo "$REPO" --workflow "$1" --limit 5 \
+      --json databaseId,headSha -q "[.[] | select($2)][0].databaseId // empty")
+    [[ -n "$id" ]] && { echo "$id"; return 0; }
+    sleep 5
+  done
+  return 1
+}
 
 echo ""
-echo "Done: suite $OLD_SUITE → $NEW_SUITE"
-echo "CI is building. Watch it at: https://github.com/kscott/get-clear/actions"
+echo "Waiting for CI on $SHA…"
+CI_RUN=$(await_run ci.yml ".headSha == \"$SHA\"") || {
+  echo "CI never started for $SHA. Check https://github.com/$REPO/actions, then run:"
+  echo "  gh workflow run release.yml --repo $REPO"
+  exit 1
+}
+if ! gh run watch "$CI_RUN" --repo "$REPO" --exit-status > /dev/null; then
+  echo "CI failed: https://github.com/$REPO/actions/runs/$CI_RUN"
+  echo "The version is bumped and pushed but nothing is released. Fix main, then run:"
+  echo "  gh workflow run release.yml --repo $REPO"
+  exit 1
+fi
+echo "CI passed."
+
+# ── Build and publish the release ─────────────────────────────────────────────
+
+PREVIOUS_RELEASE_RUN=$(gh run list --repo "$REPO" --workflow release.yml --limit 1 \
+  --json databaseId -q '.[0].databaseId // 0')
+gh workflow run release.yml --repo "$REPO"
+echo "Building the release…"
+RELEASE_RUN=$(await_run release.yml ".databaseId != $PREVIOUS_RELEASE_RUN and .headSha == \"$SHA\"") || {
+  echo "The release workflow never started. Check https://github.com/$REPO/actions"
+  exit 1
+}
+if ! gh run watch "$RELEASE_RUN" --repo "$REPO" --exit-status > /dev/null; then
+  echo "Release build failed: https://github.com/$REPO/actions/runs/$RELEASE_RUN"
+  exit 1
+fi
+
 echo ""
-echo "When CI passes, trigger the PKG release:"
-echo "  gh workflow run release.yml --repo kscott/get-clear"
+echo "Released Get Clear $NEW_SUITE: https://github.com/$REPO/releases/tag/v$NEW_SUITE"
+echo "Update this Mac with: get-clear update"

@@ -119,9 +119,9 @@ Two constants in each tool's `Version.swift`:
 - `builtVersion` — this tool's semver
 - `suiteVersion` — the PKG release version
 
-Display: `reminders 1.5.0 (Get Clear 1.5.0)` — current suite version is 1.5.0
+Display, for example: `reminders 1.4.1 (Get Clear 1.5.0)`, the tool's own version then the suite's. The current suite version is in `VERSION`; read it there.
 
-Use `scripts/bump-version <suite-version> [tool:version ...]` to bump. Never edit version constants by hand.
+Releasing is one command, run on a clean `main` after the work is merged and CI is green: `./scripts/bump-version <suite-version> [tool:version ...]`. It bumps, pushes, waits for CI, runs the release workflow, and waits for it to publish. Then `get-clear update`. Full steps: `get-clear-versioning.md`, "Cutting a release". Never edit version constants by hand.
 
 ## Active Technologies
 - Swift 6.0 (swift-tools-version: 6.0, language mode v5) + Swift Testing
