@@ -111,10 +111,3 @@ private func extractTimeComponents(from s: String) -> ExtractedTime {
     }
     return ExtractedTime(dayPart: dayPart, hour: hour, minute: minute, timePart: timePart)
 }
-
-public func formatDate(_ date: Date, showTime: Bool) -> String {
-    let f = DateFormatter()
-    f.dateStyle = .medium
-    f.timeStyle = showTime ? .short : .none
-    return f.string(from: date)
-}

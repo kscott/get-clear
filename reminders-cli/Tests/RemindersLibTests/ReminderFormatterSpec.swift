@@ -351,12 +351,38 @@ struct FormatFindRowTests {
     }
 }
 
-@Suite("formatListRow")
+@Suite("formatListRow (Sat, Nov 28, 2026, 4pm)")
 struct FormatListRowTests {
-    @Test("includes a due date in the meta when a due date is set")
-    func includesDueInMeta() {
-        let comps = DateComponents(calendar: .current, year: 2026, month: 6, day: 15)
-        #expect(formatListRow(makeItem(dueDateComponents: comps)).contains("Jun"))
+    private let display = DateDisplay(clock: pinnedClock(2026, 11, 28, 16))
+
+    private func row(_ comps: DateComponents) -> String {
+        formatListRow(makeItem(dueDateComponents: comps), display: display)
+    }
+
+    @Test("a reminder due today reads 'due today'")
+    func today() {
+        #expect(row(DateComponents(year: 2026, month: 11, day: 28)).contains("due today"))
+    }
+
+    @Test("a reminder due this week with a time reads as the weekday at the time")
+    func weekdayWithTime() {
+        #expect(row(DateComponents(year: 2026, month: 12, day: 4, hour: 15, minute: 0)).contains("due Friday at 3:00\u{202F}PM"))
+    }
+
+    @Test("a reminder due a week out reads as its date")
+    func weekOut() {
+        #expect(row(DateComponents(year: 2026, month: 12, day: 5)).contains("due Sat, Dec 5"))
+    }
+
+    @Test("a reminder due next year carries the year")
+    func nextYear() {
+        #expect(row(DateComponents(year: 2027, month: 3, day: 15)).contains("due Mon, Mar 15, 2027"))
+    }
+
+    @Test("show's due line reads the same as the list row")
+    func showMatchesRow() {
+        let item = makeItem(dueDateComponents: DateComponents(year: 2026, month: 12, day: 4, hour: 15, minute: 0))
+        #expect(formatShow(item: item, display: display).contains("Due:      Friday at 3:00\u{202F}PM"))
     }
 }
 

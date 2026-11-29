@@ -21,30 +21,14 @@ private func parseISO8601(_ iso: String) -> Date? {
     isoFractionalFormatter.date(from: iso) ?? isoBasicFormatter.date(from: iso)
 }
 
-public func formatDate(_ iso: String) -> String {
+/// When a message arrived, the way the suite shows every date: "today at 3:00 PM",
+/// "yesterday at 4:12 PM", "Wed, Nov 25", "Mon, Jun 15, 2020". The time is shown only for
+/// today and yesterday, where the day alone says too little. An unparseable value is returned as is.
+public func formatReceived(_ iso: String, display: DateDisplay) -> String {
     guard let date = parseISO8601(iso) else { return iso }
-
-    let cal = Calendar.current
-    let now = Date()
-    let df = DateFormatter()
-    if cal.isDateInToday(date) {
-        df.dateFormat = "h:mma"
-        return df.string(from: date).lowercased()
-    } else if cal.component(.year, from: date) == cal.component(.year, from: now) {
-        df.dateFormat = "MMM dd"
-        return df.string(from: date)
-    } else {
-        df.dateFormat = "yyyy MMM"
-        return df.string(from: date)
-    }
-}
-
-public func formatDateLong(_ iso: String) -> String {
-    guard let date = parseISO8601(iso) else { return iso }
-    let df = DateFormatter()
-    df.dateStyle = .full
-    df.timeStyle = .short
-    return df.string(from: date)
+    let cal = display.clock.calendar
+    let days = cal.dateComponents([.day], from: cal.startOfDay(for: date), to: display.clock.calendarToday).day ?? 99
+    return display.dayAndTime(date, hasTime: (0 ... 1).contains(days))
 }
 
 public func formatAddress(_ addr: [String: Any]) -> String {

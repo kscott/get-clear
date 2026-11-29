@@ -340,18 +340,3 @@ struct DateParserTests {
         }
     }
 }
-
-@Suite("formatDate")
-struct FormatDateTests {
-    let d = testCalendar().date(from: DateComponents(year: 2026, month: 3, day: 15, hour: 14, minute: 30)) ?? Date()
-
-    @Test("date-only format does not contain the time")
-    func dateOnlyNoTime() {
-        #expect(!formatDate(d, showTime: false).contains("2:30"))
-    }
-
-    @Test("date+time format is longer than date-only")
-    func dateTimeLonger() {
-        #expect(formatDate(d, showTime: true).count > formatDate(d, showTime: false).count)
-    }
-}

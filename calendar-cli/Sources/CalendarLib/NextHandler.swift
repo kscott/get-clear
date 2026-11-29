@@ -23,14 +23,17 @@ public func handleNext(
     let upcoming = try await store.fetchEvents(in: literalRange("90d", clock: clock).interval, calendarIdentifiers: ids)
         .filter { ($0.endDate ?? $0.startDate) > now }
         .prefix(n)
-    if upcoming.isEmpty { return "No upcoming events in the next 90 days" }
-    return upcoming.map { e in
-        let lbl = nextRelativeLabel(for: e.startDate, relativeTo: now)
-        let time = e.isAllDay ? "All day  " : formatEventTime(e.startDate)
+    if upcoming.isEmpty { return "No upcoming events in the next 90 days." }
+    let display = DateDisplay(clock: clock)
+    let labels = upcoming.map { nextRelativeLabel(for: $0.startDate, display: display) }
+    let labelWidth = labels.map(\.count).max() ?? 0
+    return zip(upcoming, labels).map { e, lbl in
+        let time = e.isAllDay ? "All day " : display.time(e.startDate)
         var txt = e.title
         if let loc = e.location, !loc.isEmpty {
             txt += " · " + (loc.components(separatedBy: "\n").first ?? loc)
         }
-        return "\(calendarDot(hex: e.calendarColor)) \(lbl)  \(time)   \(txt)"
+        let paddedLabel = lbl.padding(toLength: labelWidth, withPad: " ", startingAt: 0)
+        return "\(calendarDot(hex: e.calendarColor)) \(paddedLabel)  \(time)   \(txt)"
     }.joined(separator: "\n")
 }

@@ -194,23 +194,6 @@ struct Span: Equatable {
     }
 }
 
-// MARK: - Formatting
-
-public func formatRangeDescription(_ range: ParsedRange) -> String {
-    let cal = Calendar.current
-    let f = DateFormatter()
-    if range.isSingleDay {
-        f.dateFormat = "EEEE, MMMM d"
-        return f.string(from: range.start)
-    }
-    let startYear = cal.component(.year, from: range.start)
-    let endYear = cal.component(.year, from: range.end)
-    f.dateFormat = startYear == endYear ? "MMM d" : "MMM d, yyyy"
-    let startStr = f.string(from: range.start)
-    let endStr = f.string(from: range.end)
-    return "\(startStr) – \(endStr)"
-}
-
 // MARK: - Helpers
 
 private func endOfDay(_ date: Date, cal: Calendar) -> Date {

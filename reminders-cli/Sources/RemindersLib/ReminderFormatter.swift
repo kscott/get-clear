@@ -51,24 +51,28 @@ public func metaLine(for meta: ReminderMeta) -> String {
 
 // MARK: - Row formatters (caller prepends calendarDot)
 
+/// A stored due date as the suite shows every date: "today", "Friday at 3:00 PM", or the
+/// specific date when the friendly word wouldn't say it ("Sat, Dec 5", "Mon, Mar 15, 2027").
+func dueText(_ comps: DateComponents?, display: DateDisplay) -> String? {
+    guard let comps, let date = display.clock.calendar.date(from: comps) else { return nil }
+    return display.dayAndTime(date, hasTime: comps.hour != nil)
+}
+
 /// Returns the formatted row for a find result — bold title + dim list + optional due.
 /// The caller prepends calendarDot(hex: item.list.color).
-public func formatFindRow(_ item: ReminderItem) -> String {
+public func formatFindRow(_ item: ReminderItem, display: DateDisplay = DateDisplay(clock: .system)) -> String {
     var meta = "  [\(item.list.title)]"
-    if let comps = item.dueDateComponents, let date = Calendar.current.date(from: comps) {
-        meta = "  ·  due \(formatDate(date, showTime: comps.hour != nil))" + meta
+    if let due = dueText(item.dueDateComponents, display: display) {
+        meta = "  ·  due \(due)" + meta
     }
     return "\(ANSI.bold(item.title))\(ANSI.dim(meta))"
 }
 
 /// Returns the formatted row for a list entry — bold title + dim metadata suffix.
 /// The caller prepends calendarDot(hex: item.list.color, ansiEnabled:).
-public func formatListRow(_ item: ReminderItem) -> String {
-    let formattedDue: String? = item.dueDateComponents.flatMap { comps in
-        Calendar.current.date(from: comps).map { formatDate($0, showTime: comps.hour != nil) }
-    }
+public func formatListRow(_ item: ReminderItem, display: DateDisplay = DateDisplay(clock: .system)) -> String {
     let meta = metaLine(for: ReminderMeta(
-        formattedDue: formattedDue,
+        formattedDue: dueText(item.dueDateComponents, display: display).map { "due \($0)" },
         isRepeating: item.hasRecurrenceRules,
         priority: item.priority,
         hasNote: item.notes != nil,
@@ -80,12 +84,12 @@ public func formatListRow(_ item: ReminderItem) -> String {
 // MARK: - Show formatter
 
 /// Returns the full detail block for the `show` command.
-public func formatShow(item: ReminderItem) -> String {
+public func formatShow(item: ReminderItem, display: DateDisplay = DateDisplay(clock: .system)) -> String {
     var lines: [String] = []
     lines.append("Title:    \(item.title)")
     lines.append("List:     \(item.list.title)")
-    if let comps = item.dueDateComponents, let date = Calendar.current.date(from: comps) {
-        lines.append("Due:      \(formatDate(date, showTime: comps.hour != nil))")
+    if let due = dueText(item.dueDateComponents, display: display) {
+        lines.append("Due:      \(due)")
     }
     if let desc = item.recurrenceDescription {
         lines.append("Repeat:   \(desc)")

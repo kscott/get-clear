@@ -90,17 +90,17 @@
 **Goal**: stored dates (lists, `show`, calendar headers, mail) read the same as confirmations, and every display formatter in the suite is `DateDisplay` (FR-001, FR-003, SC-005).
 **Independent Test**: Story 2's acceptance scenarios on a pinned clock: the `reminders list` rows block, `show` matching its row, `calendar list "7d"` headers, a cross-year range, and the 24-hour variant.
 
-- [ ] T011 [P] [US2] Update `reminders-cli/Sources/RemindersLib/ReminderFormatter.swift`:
+- [X] T011 [P] [US2] *(List rows now read `due …`, matching find rows and confirmations; before, they showed the bare date.)* Update `reminders-cli/Sources/RemindersLib/ReminderFormatter.swift`:
   - `formatListRow`, `formatFindRow`, and `formatShow` take a `DateDisplay` and render stored due dates with the friendly-or-specific rule (stored dates have no typed text, so the date alone decides)
   - thread the display from the handlers (`ListHandler`, `FindHandler`, `ShowHandler` in RemindersLib get the clock)
   - update `ReminderFormatterSpec` / `ListHandlerSpec` / `ShowHandlerSpec` / `FindHandlerSpec` with the Story 2 rows block
-- [ ] T012 [P] [US2] Update `calendar-cli/Sources/CalendarLib/EventFormatter.swift`:
+- [X] T012 [P] [US2] *(`nextRelativeLabel` returns the bare label and `NextHandler` pads to the widest. `calendar show` keeps its `Date:` label.)* Update `calendar-cli/Sources/CalendarLib/EventFormatter.swift`:
   - `formatGrouped` headers use `DateDisplay.header`
   - event lines use `DateDisplay.time`
   - `calendar show` / detail lines use `dayAndTime`
   - delete `dayHeaderFormatter`, `shortDateFormatter`, `eventDetailDateFormatter`, `timeFormatter`, `monthDayFormatter`, `dayNameFormatter`, and `formatEventTime`, and repoint their callers (`ListHandler`, `ShowHandler`, `RemoveHandler`, `NextHandler`, the ambiguous-match lists)
   - update `calendar-cli/Tests/CalendarLibTests/EventFormatterSpec.swift` and the affected handler specs, with headers `Today` / `Tomorrow` / `Wednesday` / `Sat, Dec 5`
-- [ ] T013 [P] [US2] Update `mail-cli/Sources/MailLib/MailFormatter.swift` and `FindHandler.swift`:
+- [X] T013 [P] [US2] *(`formatDate(_ iso:)` became `formatReceived(_:display:)`: time shown only for today and yesterday, and the column pads to its widest entry. `formatDateLong` had no callers and was deleted with its tests.)* Update `mail-cli/Sources/MailLib/MailFormatter.swift` and `FindHandler.swift`:
   - the display half of `formatDate(_ iso:)` becomes `DateDisplay`; ISO parsing stays
   - rename the remaining parse helper so no `formatDate` name is left in MailLib
   - `handleFind` takes a clock
@@ -201,7 +201,7 @@
 
 ## Phase 8: Polish and cross-cutting
 
-- [ ] T027 Delete `formatDate` (`Sources/GetClearKit/DateParser.swift`) and `formatRangeDescription` (`RangeParser.swift`) with their tests, and remove any remaining callers. Search every `Sources` tree for `DateFormatter()`, `dateFormat =` and `timeStyle`: every hit must be `DateDisplay`, a log file name, ISO, or a wire format (SC-005). Record the search in the commit message.
+- [X] T027 *(Done 2026-11-28 with US2. The search finds only `DateDisplay`, the log-file `yyyy-MM-dd` names, and ISO parsers.)* Delete `formatDate` (`Sources/GetClearKit/DateParser.swift`) and `formatRangeDescription` (`RangeParser.swift`) with their tests, and remove any remaining callers. Search every `Sources` tree for `DateFormatter()`, `dateFormat =` and `timeStyle`: every hit must be `DateDisplay`, a log file name, ISO, or a wire format (SC-005). Record the search in the commit message.
 - [ ] T028 [P] Add an `ARCHITECTURE.md` decision-log entry (2026-11-28, spec 019), placed beside the #211 entry: `Clock` + `Outlook` and why it's read once per command; the window as two "todays"; `DateDisplay` as the only formatter, friendly unless surprising; `ActivityQuery` closing #40's `what` half; reminders refusing passed due dates before any write; FR-022 reversing half of #211.
 - [ ] T029 [P] Add a `design.md` "Dates" section (ethos, not mechanism): friendly words unless the date could surprise; one form everywhere; the night-owl window decided by common sense per phrase; nothing created overdue; the output says what it did, never why. Keep the constitution consistent: if a rule belongs there ("nothing is created overdue"), add it to `.specify/memory/constitution.md` too.
 - [ ] T030 Run `./scripts/test` (0 failures) and `./scripts/lint` (clean, with no new warnings over the current 28). Run coverage per `project_coverage_tooling`, and report line, region, and function coverage for `Clock`, `DayPhrase`, `DateParser`, `RangeParser`, `DateDisplay`, `ActivityQuery`, `ActivityLogFormatter`, and `DueDateCheck`. Explain any uncovered line; don't just accept it.

@@ -12,28 +12,25 @@ public func handleShow(
     let title = parsed.identifiers[0]
     let range = try resolvedRange(parsed.bareDateRange, clock: clock)
     let ids = try await resolvedIdentifiers(calFilter: calFilter, config: config, store: store)
+    let display = DateDisplay(clock: clock)
     let event: EventItem
     do {
         event = try await store.resolve(title: title, in: range.interval, calendarIdentifiers: ids)
     } catch let CalendarStoreError.notFound(t) {
-        throw CalendarHandlerError("No event matching '\(t)' \(DateDisplay(clock: clock).range(range)).")
+        throw CalendarHandlerError("No event matching '\(t)' \(display.range(range)).")
     } catch let CalendarStoreError.ambiguous(matches) {
-        return formatAmbiguous(matches, title: title, command: "show")
+        return formatAmbiguous(matches, title: title, command: "show", display: display)
     }
 
     var lines: [String] = [event.title]
     let cal = clock.calendar
     if event.isAllDay {
-        lines.append("  Date:       \(eventDetailDateFormatter.string(from: event.startDate)) (all day)")
+        lines.append("  Date:       \(display.day(event.startDate)), all day")
     } else {
         let end = event.endDate ?? event.startDate
         let sameDay = cal.isDate(event.startDate, inSameDayAs: end)
-        let endPart = sameDay ? formatEventTime(end)
-            : eventDetailDateFormatter.string(from: end) + " " + formatEventTime(end)
-        lines
-            .append(
-                "  Date:       \(eventDetailDateFormatter.string(from: event.startDate)), \(formatEventTime(event.startDate)) – \(endPart)"
-            )
+        let endPart = sameDay ? display.time(end) : display.dayAndTime(end, hasTime: true)
+        lines.append("  Date:       \(display.dayAndTime(event.startDate, hasTime: true)) – \(endPart)")
     }
     lines.append("  Calendar:   \(event.calendarTitle)")
     if let loc = event.location, !loc.isEmpty { lines.append("  Location:   \(loc)") }

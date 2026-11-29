@@ -3,6 +3,7 @@
 // Tests for MailLib MailFormatter — email date and address formatting.
 
 import Foundation
+import GetClearKit
 import MailLib
 import Testing
 
@@ -117,60 +118,38 @@ struct LeftPadTests {
     }
 }
 
-@Suite("formatDate")
-struct FormatDateTests {
-    @Suite("a date with fractional seconds in the current year")
-    struct FractionalSecondsCurrentYear {
-        @Test("returns a short month-day string, not the raw ISO input")
-        func notRawISO() {
-            let iso = "2026-04-13T14:30:00.000Z"
-            #expect(formatDate(iso) != iso)
-        }
+@Suite("formatReceived (Sat, Nov 28, 2026, 4pm in Denver)")
+struct FormatReceivedTests {
+    private let display: DateDisplay = {
+        var cal = Calendar(identifier: .gregorian)
+        cal.locale = Locale(identifier: "en_US")
+        cal.timeZone = TimeZone(identifier: "America/Denver") ?? .current
+        let now = cal.date(from: DateComponents(year: 2026, month: 11, day: 28, hour: 16)) ?? Date()
+        return DateDisplay(clock: Clock(now: now, calendar: cal))
+    }()
+
+    @Test("a message from today shows 'today' and the time")
+    func today() {
+        #expect(formatReceived("2026-11-28T17:30:00Z", display: display) == "today at 10:30\u{202F}AM")
     }
 
-    @Suite("today's date")
-    struct TodaysDate {
-        @Test("returns a time string (h:mma) for a date that is today")
-        func timeStringForToday() {
-            let fmt = ISO8601DateFormatter()
-            fmt.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            let result = formatDate(fmt.string(from: Date()))
-            #expect(result.contains(":"))
-        }
+    @Test("a message from yesterday shows 'yesterday' and the time, fractional seconds or not")
+    func yesterday() {
+        #expect(formatReceived("2026-11-27T23:12:00.000Z", display: display) == "yesterday at 4:12\u{202F}PM")
     }
 
-    @Suite("a date in a past year")
-    struct PastYear {
-        @Test("returns a string containing the year")
-        func containsYear() {
-            #expect(formatDate("2020-06-15T10:00:00Z").contains("2020"))
-        }
+    @Test("an older message this year shows its date")
+    func olderThisYear() {
+        #expect(formatReceived("2026-11-25T17:00:00Z", display: display) == "Wed, Nov 25")
     }
 
-    @Suite("an unparseable string")
-    struct UnparseableString {
-        @Test("returns the raw string unchanged")
-        func rawUnchanged() {
-            #expect(formatDate("not-a-date") == "not-a-date")
-        }
-    }
-}
-
-@Suite("formatDateLong")
-struct FormatDateLongTests {
-    @Suite("a valid date")
-    struct ValidDate {
-        @Test("returns a formatted string, not the raw ISO input")
-        func notRawISO() {
-            #expect(formatDateLong("2026-04-13T14:30:00.000Z") != "2026-04-13T14:30:00.000Z")
-        }
+    @Test("a message from another year carries the year")
+    func pastYear() {
+        #expect(formatReceived("2020-06-15T16:00:00Z", display: display) == "Mon, Jun 15, 2020")
     }
 
-    @Suite("an unparseable string")
-    struct UnparseableString {
-        @Test("returns the raw string unchanged")
-        func rawUnchanged() {
-            #expect(formatDateLong("not-a-date") == "not-a-date")
-        }
+    @Test("an unparseable value is returned as is")
+    func rawUnchanged() {
+        #expect(formatReceived("not-a-date", display: display) == "not-a-date")
     }
 }

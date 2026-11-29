@@ -1,63 +1,20 @@
 // EventFormatter.swift
-// Formats EventItem data for display output.
+// Formats EventItem data for display output. Every date and time goes through DateDisplay.
 
 import Foundation
 import GetClearKit
 
-// MARK: - Module-level formatters
-
-let timeFormatter: DateFormatter = {
-    let f = DateFormatter()
-    f.dateFormat = "h:mm a"
-    return f
-}()
-
-public let dayHeaderFormatter: DateFormatter = {
-    let f = DateFormatter()
-    f.dateFormat = "EEEE, MMMM d"
-    return f
-}()
-
-private let dayNameFormatter: DateFormatter = {
-    let f = DateFormatter()
-    f.dateFormat = "EEE"
-    return f
-}()
-
-private let monthDayFormatter: DateFormatter = {
-    let f = DateFormatter()
-    f.dateFormat = "MMM d"
-    return f
-}()
-
-public let shortDateFormatter: DateFormatter = {
-    let f = DateFormatter()
-    f.dateFormat = "EEE MMM d"
-    return f
-}()
-
-public let eventDetailDateFormatter: DateFormatter = {
-    let f = DateFormatter()
-    f.dateFormat = "EEE MMM d, yyyy"
-    return f
-}()
-
-// MARK: - Public helpers
-
-public func formatEventTime(_ date: Date) -> String {
-    timeFormatter.string(from: date)
-}
-
 // MARK: - eventLine
 
-public func eventLine(for event: EventItem) -> String {
+/// One event as a list line: time column (or "All day"), bold title, dim location.
+public func eventLine(for event: EventItem, display: DateDisplay) -> String {
     let timeCol: String
     if event.isAllDay {
         timeCol = " All day              "
     } else {
-        let start = formatEventTime(event.startDate)
-        let end = event.endDate.map { formatEventTime($0) } ?? formatEventTime(event.startDate)
-        timeCol = String(format: " %8@ – %-8@  ", start as CVarArg, end as CVarArg)
+        let start = display.time(event.startDate)
+        let end = event.endDate.map(display.time) ?? start
+        timeCol = " \(padLeft(start, to: 8)) – \(padRight(end, to: 8))  "
     }
 
     var label = ANSI.bold(event.title)
@@ -70,30 +27,30 @@ public func eventLine(for event: EventItem) -> String {
     return "\(calendarDot(hex: event.calendarColor))\(timeCol)\(label)"
 }
 
+private func padLeft(_ s: String, to width: Int) -> String {
+    String(repeating: " ", count: max(0, width - s.count)) + s
+}
+
+private func padRight(_ s: String, to width: Int) -> String {
+    s + String(repeating: " ", count: max(0, width - s.count))
+}
+
 // MARK: - nextRelativeLabel
 
-public func nextRelativeLabel(for date: Date, relativeTo now: Date) -> String {
-    let cal = Calendar.current
-    if cal.isDate(date, inSameDayAs: now) { return "Today    " }
-    let tomorrow = cal.date(byAdding: .day, value: 1, to: now)!
-    if cal.isDate(date, inSameDayAs: tomorrow) { return "Tomorrow " }
-    let days = cal.dateComponents([.day],
-                                  from: cal.startOfDay(for: now),
-                                  to: cal.startOfDay(for: date)).day ?? 99
-    let raw = days < 7 ? dayNameFormatter.string(from: date)
-        : monthDayFormatter.string(from: date)
-    return raw.padding(toLength: 9, withPad: " ", startingAt: 0)
+/// The day an upcoming event falls on, as `calendar next` labels it: "Today", "Tomorrow",
+/// "Wednesday", "Sat, Dec 5". The caller pads the labels to one width.
+public func nextRelativeLabel(for date: Date, display: DateDisplay) -> String {
+    display.header(date)
 }
 
 // MARK: - Ambiguous match formatting
 
 /// Returns the disambiguation message shown when multiple events match a title lookup.
-func formatAmbiguous(_ matches: [EventItem], title: String, command: String) -> String {
+func formatAmbiguous(_ matches: [EventItem], title: String, command: String, display: DateDisplay) -> String {
     var lines = ["Multiple events match '\(title)':"]
     for e in matches {
-        let dateStr = shortDateFormatter.string(from: e.startDate)
-        let timeStr = e.isAllDay ? "all day" : formatEventTime(e.startDate)
-        lines.append("  \(dateStr)  \(timeStr)  \(e.title)")
+        let timeStr = e.isAllDay ? "all day" : display.time(e.startDate)
+        lines.append("  \(display.day(e.startDate))  \(timeStr)  \(e.title)")
     }
     lines.append("Add a date to narrow the search, e.g.: calendar \(command) \"\(title)\" tomorrow")
     return lines.joined(separator: "\n")
@@ -101,21 +58,22 @@ func formatAmbiguous(_ matches: [EventItem], title: String, command: String) -> 
 
 // MARK: - Grouped and flat output
 
-public func formatGrouped(_ events: [EventItem]) -> String {
-    let cal = Calendar.current
+/// Events grouped under one header per day, worded as a person would: "Today", "Wednesday".
+public func formatGrouped(_ events: [EventItem], display: DateDisplay) -> String {
+    let cal = display.clock.calendar
     let grouped = Dictionary(grouping: events) { cal.startOfDay(for: $0.startDate) }
     let days = grouped.keys.sorted()
     return days.enumerated().map { i, day in
-        let header = ANSI.bold(dayHeaderFormatter.string(from: day))
+        let header = ANSI.bold(display.header(day))
         let sorted = (grouped[day] ?? []).sorted { $0.startDate < $1.startDate }
-        let lines = sorted.map { eventLine(for: $0) }
+        let lines = sorted.map { eventLine(for: $0, display: display) }
         return (i > 0 ? "\n" : "") + header + "\n" + lines.joined(separator: "\n")
     }.joined()
 }
 
-public func formatFlat(_ events: [EventItem], showHeader: Bool, header: String) -> String {
+public func formatFlat(_ events: [EventItem], showHeader: Bool, header: String, display: DateDisplay) -> String {
     var lines: [String] = []
     if showHeader { lines.append(header) }
-    lines.append(contentsOf: events.map { eventLine(for: $0) })
+    lines.append(contentsOf: events.map { eventLine(for: $0, display: display) })
     return lines.joined(separator: "\n")
 }

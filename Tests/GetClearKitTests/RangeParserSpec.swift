@@ -320,11 +320,3 @@ struct RangeParseErrorTests {
             == "range ends before it starts: friday to monday")
     }
 }
-
-@Suite("formatRangeDescription")
-struct FormatRangeDescriptionTests {
-    @Test("multi-day description includes an en-dash")
-    func multiDayIncludesEnDash() throws {
-        #expect(try formatRangeDescription(range("week")).contains("–"))
-    }
-}

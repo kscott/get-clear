@@ -31,7 +31,8 @@ public func handleToday(
     let ids = try await resolvedIdentifiers(calFilter: calFilter, config: config, store: store)
     let evts = try await store.fetchEvents(in: range.interval, calendarIdentifiers: ids)
     if evts.isEmpty { return "No events today." }
-    return formatFlat(evts, showHeader: true, header: DateDisplay(clock: clock).header(range.start))
+    let display = DateDisplay(clock: clock)
+    return formatFlat(evts, showHeader: true, header: display.header(range.start), display: display)
 }
 
 // MARK: - handleWeek
@@ -46,7 +47,7 @@ public func handleWeek(
     let ids = try await resolvedIdentifiers(calFilter: calFilter, config: config, store: store)
     let evts = try await store.fetchEvents(in: range.interval, calendarIdentifiers: ids)
     if evts.isEmpty { return "No events this week." }
-    return formatGrouped(evts)
+    return formatGrouped(evts, display: DateDisplay(clock: clock))
 }
 
 // MARK: - Shared
@@ -61,9 +62,10 @@ private func fetchAndFormat(
     let display = DateDisplay(clock: clock)
     if evts.isEmpty { return "No events \(display.range(range))." }
     if range.isSingleDay {
-        return formatFlat(evts, showHeader: true, header: display.header(range.start, specific: range.name == nil))
+        let header = display.header(range.start, specific: range.name == nil)
+        return formatFlat(evts, showHeader: true, header: header, display: display)
     }
-    return formatGrouped(evts)
+    return formatGrouped(evts, display: display)
 }
 
 /// Resolves `calFilter` to calendar identifiers, or nil when no filter is set. Throws, naming
