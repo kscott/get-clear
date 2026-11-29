@@ -54,6 +54,7 @@ public func handleAdd(args: [String], store: any ReminderStore, clock: Clock = .
         details: AddConfirmationDetails(
             date: parsedDate, recurrence: recurrenceSpec,
             priority: opts.priority, hasNote: !opts.note.isEmpty, url: opts.url
-        )
+        ),
+        display: DateDisplay(clock: clock)
     )
 }

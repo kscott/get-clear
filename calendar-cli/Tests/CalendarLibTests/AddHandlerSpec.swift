@@ -1,11 +1,38 @@
 import CalendarLib
 import Foundation
+import GetClearKit
 import Testing
 
 @Suite("handleAdd")
 struct AddHandlerTests {
     let store = SpyCalendarStore()
     let config = CalendarConfig.empty
+
+    @Suite("the confirmation (Sat, Nov 28, 2026, 4pm)")
+    struct Confirmation {
+        let store = SpyCalendarStore()
+        let clock = pinnedClock(2026, 11, 28, 16)
+
+        private func add(_ when: String) async throws -> String {
+            try await handleAdd(args: ["add", "Dentist", when], store: store, calFilter: nil, config: .empty, clock: clock)
+        }
+
+        @Test("a weekday this week reads as its name, with the start and end times")
+        func weekdayWithTime() async throws {
+            #expect(try await add("friday 2pm") == "Added: Dentist · Friday at 2:00\u{202F}PM – 3:00\u{202F}PM (Work)")
+        }
+
+        @Test("a date next year reads as that date with the year, all day")
+        func allDayNextYear() async throws {
+            #expect(try await add("march 15") == "Added: Dentist · Mon, Mar 15, 2027, all day (Work)")
+        }
+
+        @Test("a time already past today is still added, since a past event is a real record")
+        func pastTimeAccepted() async throws {
+            _ = try await add("today 9am")
+            #expect(store.addedItems.count == 1)
+        }
+    }
 
     @Test("throws when no title is given")
     func throwsWithoutTitle() async {

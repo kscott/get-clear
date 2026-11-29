@@ -3,6 +3,30 @@
 
 import CalendarLib
 import Foundation
+import GetClearKit
+
+// MARK: - Pinned clocks
+
+// Same helpers as GetClearKitTests/Fixtures.swift. Test targets can't share a file without a
+// new package target, so each target that pins clocks carries its own copy.
+
+/// A Gregorian calendar fixed to `en_US` in America/Denver, weeks starting Monday.
+func testCalendar(firstWeekday: Int = 2, locale: String = "en_US") -> Calendar {
+    var cal = Calendar(identifier: .gregorian)
+    cal.locale = Locale(identifier: locale)
+    cal.timeZone = TimeZone(identifier: "America/Denver") ?? .current
+    cal.firstWeekday = firstWeekday
+    return cal
+}
+
+/// A clock pinned to a wall-clock moment on `calendar`.
+func pinnedClock(
+    _ year: Int, _ month: Int, _ day: Int, _ hour: Int = 12, _ minute: Int = 0,
+    calendar: Calendar = testCalendar()
+) -> Clock {
+    let comps = DateComponents(year: year, month: month, day: day, hour: hour, minute: minute)
+    return Clock(now: calendar.date(from: comps) ?? Date(timeIntervalSince1970: 0), calendar: calendar)
+}
 
 // MARK: - Shared calendar constants
 

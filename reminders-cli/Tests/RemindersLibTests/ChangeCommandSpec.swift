@@ -140,6 +140,14 @@ struct ParseReminderChangesTests {
             #expect(changes.descriptions.first?.hasPrefix("due →") == true)
         }
 
+        @Test("a weekday this week reads as its name in the description")
+        func weekdayDescription() throws {
+            var opts = ParsedOptions()
+            opts.date = "tuesday"
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: pinnedClock(2026, 11, 28, 16))
+            #expect(changes.descriptions.first == "due → Tuesday")
+        }
+
         @Test("leaves due unchanged when date is empty")
         func leavesDueUnchanged() throws {
             var opts = ParsedOptions()

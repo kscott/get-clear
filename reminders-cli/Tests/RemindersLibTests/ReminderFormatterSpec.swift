@@ -191,15 +191,50 @@ struct FormatAddConfirmationTests {
         }
     }
 
-    @Suite("with due date")
+    @Suite("with due date (Sat, Nov 28, 2026, 4pm)")
     struct WithDueDate {
-        @Test("appends due date segment")
-        func appendsDueSegment() {
-            let pd = ParsedDate(date: Date(timeIntervalSince1970: 0), hasTime: false, hasDate: true)
-            let result = formatAddConfirmation(
-                title: "Pay rent", list: "Personal", details: AddConfirmationDetails(date: pd)
-            )
-            #expect(result.contains("due"))
+        private func confirmation(_ phrase: String) -> String? {
+            let clock = pinnedClock(2026, 11, 28, 16)
+            return parseDate(phrase, clock: clock).map {
+                formatAddConfirmation(title: "Call", list: "Reminders", details: AddConfirmationDetails(date: $0),
+                                      display: DateDisplay(clock: clock))
+            }
+        }
+
+        @Test("a weekday this week reads as its name")
+        func weekday() {
+            #expect(confirmation("friday") == "Added: Call (in Reminders) · due Friday")
+        }
+
+        @Test("today's weekday, a week out, reads as its date")
+        func nextWeek() {
+            #expect(confirmation("saturday") == "Added: Call (in Reminders) · due Sat, Dec 5")
+        }
+
+        @Test("a date next year carries the year")
+        func nextYear() {
+            #expect(confirmation("march 15") == "Added: Call (in Reminders) · due Mon, Mar 15, 2027")
+        }
+
+        @Test("a typed date reads as that date")
+        func typedDate() {
+            #expect(confirmation("dec 4") == "Added: Call (in Reminders) · due Fri, Dec 4")
+        }
+
+        @Test("a day with a time reads as the friendly day at the time")
+        func withTime() {
+            #expect(confirmation("tomorrow 3pm") == "Added: Call (in Reminders) · due tomorrow at 3:00\u{202F}PM")
+        }
+
+        @Test("just after midnight, tomorrow reads as its date, since the window moved it")
+        func nightOwl() {
+            let clock = pinnedClock(2026, 11, 28, 0, 30)
+            let pd = parseDate("tomorrow", clock: clock)
+            let result = pd.map {
+                formatAddConfirmation(title: "Call", list: "Reminders", details: AddConfirmationDetails(date: $0),
+                                      display: DateDisplay(clock: clock))
+            }
+            #expect(result == "Added: Call (in Reminders) · due Sat, Nov 28")
         }
     }
 

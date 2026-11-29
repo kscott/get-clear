@@ -128,9 +128,15 @@ public struct AddConfirmationDetails {
 }
 
 /// Returns the confirmation line printed after a reminder is successfully added.
-public func formatAddConfirmation(title: String, list: String, details: AddConfirmationDetails) -> String {
+/// The due date reads as the person would say it ("due Friday"), or as the specific date when it
+/// could surprise ("due Sat, Dec 5" for next week's Saturday).
+public func formatAddConfirmation(
+    title: String, list: String, details: AddConfirmationDetails, display: DateDisplay = DateDisplay(clock: .system)
+) -> String {
     var parts = ["Added: \(title) (in \(list))"]
-    if let pd = details.date { parts.append("due \(formatDate(pd.date, showTime: pd.hasTime))") }
+    if let pd = details.date {
+        parts.append("due \(display.dayAndTime(pd.date, hasTime: pd.hasTime, specific: pd.isSurprising))")
+    }
     if let s = details.recurrence { parts.append(describeRecurrence(s)) }
     if !details.priority.isEmpty { parts.append("priority \(details.priority)") }
     if details.hasNote { parts.append("+ note") }

@@ -83,14 +83,15 @@ private func changedDue(
     }
     guard let pd = parseDate(opts.date, clock: clock) else { return (.unchanged, nil) }
     let cal = clock.calendar
+    let display = DateDisplay(clock: clock)
     if pd.hasTime, !pd.hasDate, let existing = existingItem.dueDateComponents {
         // Time-only input — preserve existing date, update time only
         var comps = existing
         let t = cal.dateComponents([.hour, .minute], from: pd.date)
         comps.hour = t.hour
         comps.minute = t.minute
-        let display = cal.date(from: comps) ?? pd.date
-        return (.replaced(from: existing, to: comps), "due → \(formatDate(display, showTime: true))")
+        let merged = cal.date(from: comps) ?? pd.date
+        return (.replaced(from: existing, to: comps), "due → \(display.dayAndTime(merged, hasTime: true))")
     }
     let comps = dateComponents(from: pd)
     let change: ValueChange<DateComponents> = if let existing = existingItem.dueDateComponents {
@@ -98,7 +99,8 @@ private func changedDue(
     } else {
         .added(comps)
     }
-    return (change, "due → \(formatDate(pd.date, showTime: pd.hasTime))")
+    let description = display.dayAndTime(pd.date, hasTime: pd.hasTime, specific: pd.isSurprising)
+    return (change, "due → \(description)")
 }
 
 private func changedRecurrence(

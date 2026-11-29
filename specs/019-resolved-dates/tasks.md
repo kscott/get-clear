@@ -77,9 +77,9 @@
 **Goal**: confirmations say `due Friday`, `due tomorrow at 3:00 PM`, `due Sat, Dec 5` (next week), and `due Mon, Mar 15, 2027` (next year), per FR-005.
 **Independent Test**: on a pinned 4pm Sat, Nov 28, 2026 clock, every row of FR-005 and of `contracts/date-display.md` § Confirmations produces exactly its string.
 
-- [ ] T008 [US1] Update `reminders-cli/Sources/RemindersLib/ReminderFormatter.swift`: `formatAddConfirmation` takes a `DateDisplay` and renders `due <dayAndTime(..., specific: parsedDate.isSurprising)>`. Update `reminders-cli/Tests/RemindersLibTests/ReminderFormatterSpec.swift` with the reminders rows of FR-005 and the contract.
-- [ ] T009 [US1] Update `reminders-cli/Sources/RemindersLib/ReminderChangeParsing.swift`: `changedDue` builds its `due → …` description with `DateDisplay` (specific when surprising). Update `reminders-cli/Tests/RemindersLibTests/ChangeCommandSpec.swift` with `due → Tuesday`.
-- [ ] T010 [US1] Update `calendar-cli/Sources/CalendarLib/AddHandler.swift`: the confirmation is `Added: <title> · <day> at <start> – <end> (<calendar>)`, or `· <day>, all day`, per `contracts/date-display.md`, with the specific day when `isSurprising`. Update `calendar-cli/Tests/CalendarLibTests/AddHandlerSpec.swift` for both rows, plus FR-021's accepted row: `calendar add "Standup" today 9am` at 4pm creates the event (no refusal).
+- [X] T008 [US1] Update `reminders-cli/Sources/RemindersLib/ReminderFormatter.swift`: `formatAddConfirmation` takes a `DateDisplay` and renders `due <dayAndTime(..., specific: parsedDate.isSurprising)>`. Update `reminders-cli/Tests/RemindersLibTests/ReminderFormatterSpec.swift` with the reminders rows of FR-005 and the contract.
+- [X] T009 [US1] Update `reminders-cli/Sources/RemindersLib/ReminderChangeParsing.swift`: `changedDue` builds its `due → …` description with `DateDisplay` (specific when surprising). Update `reminders-cli/Tests/RemindersLibTests/ChangeCommandSpec.swift` with `due → Tuesday`.
+- [X] T010 [US1] Update `calendar-cli/Sources/CalendarLib/AddHandler.swift`: the confirmation is `Added: <title> · <day> at <start> – <end> (<calendar>)`, or `· <day>, all day`, per `contracts/date-display.md`, with the specific day when `isSurprising`. Update `calendar-cli/Tests/CalendarLibTests/AddHandlerSpec.swift` for both rows, plus FR-021's accepted row: `calendar add "Standup" today 9am` at 4pm creates the event (no refusal).
 
 **Checkpoint**: US1 independently verifiable.
 
