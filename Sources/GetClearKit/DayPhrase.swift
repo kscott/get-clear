@@ -101,6 +101,14 @@ public func resolveDay(_ s: String, clock: Clock, outlook: Outlook) -> ResolvedD
     parseDayPhrase(s, cal: clock.calendar)?.resolve(clock, outlook: outlook)
 }
 
+/// Like `resolveDay`, but no day at all means today, the calendar day: a bare time carries an
+/// unstated "today" (spec 019 FR-019).
+public func resolveDay(orToday s: String, clock: Clock, outlook: Outlook) -> ResolvedDay? {
+    s.trimmingCharacters(in: .whitespaces).isEmpty
+        ? ResolvedDay(date: clock.calendarToday, isSurprising: false)
+        : resolveDay(s, clock: clock, outlook: outlook)
+}
+
 /// Reads a day phrase, or nil when it isn't one. Relative days stay relative; the caller
 /// resolves them against a Clock.
 func parseDayPhrase(_ s: String, cal: Calendar) -> DayReference? {

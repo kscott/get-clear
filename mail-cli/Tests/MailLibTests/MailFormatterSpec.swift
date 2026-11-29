@@ -100,24 +100,6 @@ struct FormatAddressesTests {
     }
 }
 
-@Suite("leftPad")
-struct LeftPadTests {
-    @Test("pads a short string to the specified width")
-    func padsShortString() {
-        #expect("5".leftPad(3) == "  5")
-    }
-
-    @Test("does not truncate a string that is already at width")
-    func noTruncateAtWidth() {
-        #expect("123".leftPad(3) == "123")
-    }
-
-    @Test("does not truncate a string that exceeds width")
-    func noTruncateOverWidth() {
-        #expect("12345".leftPad(3) == "12345")
-    }
-}
-
 @Suite("formatReceived (Sat, Nov 28, 2026, 4pm in Denver)")
 struct FormatReceivedTests {
     private let display: DateDisplay = {

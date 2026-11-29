@@ -228,6 +228,14 @@ struct ResolveDayTests {
         }
     }
 
+    @Test("no day at all means today, unsurprisingly")
+    func noDayMeansToday() {
+        #expect(resolveDay(orToday: " ", clock: afternoon, outlook: .ahead) == ResolvedDay(
+            date: midnight(2026, 11, 28),
+            isSurprising: false
+        ))
+    }
+
     @Test("a phrase that isn't a day resolves to nothing")
     func notADay() {
         #expect(resolveDay("banana", clock: afternoon, outlook: .ahead) == nil)

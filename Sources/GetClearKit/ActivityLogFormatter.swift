@@ -94,8 +94,7 @@ public enum ActivityLogFormatter {
 
     /// Format a single log entry as a display line.
     private static func formatEntry(_ entry: ActivityLogEntry, includeTool: Bool, display: DateDisplay) -> String {
-        let time = display.time(entry.ts)
-        let paddedTime = String(repeating: " ", count: max(0, 8 - time.count)) + time
+        let paddedTime = display.time(entry.ts).leftPad(8)
         let paddedCmd = entry.cmd.padding(toLength: 6, withPad: " ", startingAt: 0)
 
         var parts = " \(paddedTime)  \(paddedCmd)"

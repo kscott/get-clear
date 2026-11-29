@@ -48,10 +48,3 @@ public func formatSendConfirmation(to: String, cc: [AddressEntry], subject: Stri
     if !subject.isEmpty { out += " \(ANSI.dim("— \(subject)"))" }
     return out
 }
-
-public extension String {
-    func leftPad(_ length: Int) -> String {
-        if count >= length { return self }
-        return String(repeating: " ", count: length - count) + self
-    }
-}

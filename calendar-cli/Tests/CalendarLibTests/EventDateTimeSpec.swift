@@ -7,21 +7,9 @@ import Foundation
 import GetClearKit
 import Testing
 
-private let cal = Calendar.current
-
-/// Fixed reference: Thursday January 15, 2026 at noon
-private let now: Date = {
-    var c = DateComponents()
-    c.year = 2026
-    c.month = 1
-    c.day = 15
-    c.hour = 12
-    c.minute = 0
-    c.second = 0
-    return cal.date(from: c)!
-}()
-
-private let clock = Clock(now: now, calendar: cal)
+/// Fixed reference: Thursday January 15, 2026 at noon, on the pinned test calendar.
+private let clock = pinnedClock(2026, 1, 15)
+private let cal = clock.calendar
 
 private func hour(_ date: Date) -> Int {
     cal.component(.hour, from: date)

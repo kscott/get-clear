@@ -32,7 +32,7 @@ public func handleToday(
     let evts = try await store.fetchEvents(in: range.interval, calendarIdentifiers: ids)
     if evts.isEmpty { return "No events today." }
     let display = DateDisplay(clock: clock)
-    return formatFlat(evts, showHeader: true, header: display.header(range.start), display: display)
+    return formatFlat(evts, header: display.header(range.start), display: display)
 }
 
 // MARK: - handleWeek
@@ -63,7 +63,7 @@ private func fetchAndFormat(
     if evts.isEmpty { return "No events \(display.range(range))." }
     if range.isSingleDay {
         let header = display.header(range.start, specific: range.name == nil)
-        return formatFlat(evts, showHeader: true, header: header, display: display)
+        return formatFlat(evts, header: header, display: display)
     }
     return formatGrouped(evts, display: display)
 }

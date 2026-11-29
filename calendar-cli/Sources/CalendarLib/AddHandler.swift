@@ -36,9 +36,8 @@ public func handleAdd(
     let saved = try await store.add(item)
     try? ActivityLog.write(tool: "calendar", cmd: "add", desc: title, container: saved.calendarTitle)
     let display = DateDisplay(clock: clock)
-    let day = display.day(edt.start, specific: edt.isSurprising)
     let when = edt.isAllDay
-        ? "\(day), all day"
-        : "\(day) at \(display.time(edt.start)) – \(display.time(endDate))"
+        ? "\(display.day(edt.start, specific: edt.isSurprising)), all day"
+        : "\(display.dayAndTime(edt.start, hasTime: true, specific: edt.isSurprising)) – \(display.time(endDate))"
     return "Added: \(title) · \(when) (\(saved.calendarTitle))"
 }

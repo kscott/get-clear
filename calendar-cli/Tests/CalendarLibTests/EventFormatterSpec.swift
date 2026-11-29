@@ -105,28 +105,3 @@ struct FormatGroupedTests {
         #expect(["Today", "Tomorrow", "Wednesday", "Sat, Dec 5"].allSatisfy { out.contains("\($0)\n") })
     }
 }
-
-// MARK: - nextRelativeLabel
-
-@Suite("nextRelativeLabel")
-struct NextRelativeLabelTests {
-    @Test("today is 'Today'")
-    func today() {
-        #expect(nextRelativeLabel(for: at(11, 28, 18), display: display) == "Today")
-    }
-
-    @Test("tomorrow is 'Tomorrow'")
-    func tomorrow() {
-        #expect(nextRelativeLabel(for: at(11, 29, 10), display: display) == "Tomorrow")
-    }
-
-    @Test("a day this week is its weekday name")
-    func thisWeek() {
-        #expect(nextRelativeLabel(for: at(12, 2, 9), display: display) == "Wednesday")
-    }
-
-    @Test("a day a week or more out is its date")
-    func weekOut() {
-        #expect(nextRelativeLabel(for: at(12, 5, 9), display: display) == "Sat, Dec 5")
-    }
-}

@@ -68,13 +68,7 @@ public func parseEventDateTime(_ input: String, clock: Clock) -> EventDateTime? 
         .replacingOccurrences(of: #"\bat\b"#, with: "", options: .regularExpression)
         .trimmingCharacters(in: .whitespaces)
 
-    let day: ResolvedDay
-    if datePart.isEmpty {
-        day = ResolvedDay(date: clock.calendarToday, isSurprising: false)
-    } else {
-        guard let resolved = resolveDay(datePart, clock: clock, outlook: .ahead) else { return nil }
-        day = resolved
-    }
+    guard let day = resolveDay(orToday: datePart, clock: clock, outlook: .ahead) else { return nil }
     let baseDate = day.date
 
     guard let (startH, startM) = extractHourMinute(timeMatches[0]) else { return nil }

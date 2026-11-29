@@ -43,13 +43,7 @@ public func parseDate(_ input: String, clock: Clock, outlook: Outlook = .ahead) 
     let extracted = extractTimeComponents(from: s)
     let dayPart = extracted.dayPart.trimmingCharacters(in: .whitespaces)
 
-    let day: ResolvedDay
-    if dayPart.isEmpty {
-        day = ResolvedDay(date: clock.calendarToday, isSurprising: false)
-    } else {
-        guard let resolved = resolveDay(dayPart, clock: clock, outlook: outlook) else { return nil }
-        day = resolved
-    }
+    guard let day = resolveDay(orToday: dayPart, clock: clock, outlook: outlook) else { return nil }
     var components = cal.dateComponents([.year, .month, .day], from: day.date)
     components.hour = extracted.hour
     components.minute = extracted.minute

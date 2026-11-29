@@ -7,6 +7,22 @@ struct NextHandlerTests {
     let store = SpyCalendarStore()
     let config = CalendarConfig.empty
 
+    @Test("labels each event's day as a person would say it, padded so the times line up")
+    func dayLabels() async throws {
+        let clock = pinnedClock(2026, 11, 28, 9)
+        let cal = clock.calendar
+        func event(_ day: Int, _ month: Int = 11) -> EventItem {
+            let start = cal.date(from: DateComponents(year: 2026, month: month, day: day, hour: 15)) ?? clock.now
+            return EventItem(identifier: "e\(month)-\(day)", title: "Standup", startDate: start,
+                             endDate: start.addingTimeInterval(3600), isAllDay: false, calendarTitle: "Work")
+        }
+        store.events = [event(28), event(2, 12), event(5, 12)]
+        let lines = try await handleNext(args: ["next"], store: store, calFilter: nil, config: config, clock: clock)
+            .components(separatedBy: "\n")
+        let expected = ["Today     ", "Wednesday ", "Sat, Dec 5"].map { "\($0)  3:00" }
+        #expect(lines.count == 3 && zip(lines, expected).allSatisfy { $0.contains($1) })
+    }
+
     @Test("returns 'No upcoming events' when store is empty")
     func noUpcomingEvents() async throws {
         store.events = []

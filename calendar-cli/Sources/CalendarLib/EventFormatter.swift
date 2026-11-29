@@ -14,7 +14,7 @@ public func eventLine(for event: EventItem, display: DateDisplay) -> String {
     } else {
         let start = display.time(event.startDate)
         let end = event.endDate.map(display.time) ?? start
-        timeCol = " \(padLeft(start, to: 8)) – \(padRight(end, to: 8))  "
+        timeCol = " \(start.leftPad(8)) – \(end.rightPad(8))  "
     }
 
     var label = ANSI.bold(event.title)
@@ -25,22 +25,6 @@ public func eventLine(for event: EventItem, display: DateDisplay) -> String {
     }
 
     return "\(calendarDot(hex: event.calendarColor))\(timeCol)\(label)"
-}
-
-private func padLeft(_ s: String, to width: Int) -> String {
-    String(repeating: " ", count: max(0, width - s.count)) + s
-}
-
-private func padRight(_ s: String, to width: Int) -> String {
-    s + String(repeating: " ", count: max(0, width - s.count))
-}
-
-// MARK: - nextRelativeLabel
-
-/// The day an upcoming event falls on, as `calendar next` labels it: "Today", "Tomorrow",
-/// "Wednesday", "Sat, Dec 5". The caller pads the labels to one width.
-public func nextRelativeLabel(for date: Date, display: DateDisplay) -> String {
-    display.header(date)
 }
 
 // MARK: - Ambiguous match formatting
@@ -71,9 +55,7 @@ public func formatGrouped(_ events: [EventItem], display: DateDisplay) -> String
     }.joined()
 }
 
-public func formatFlat(_ events: [EventItem], showHeader: Bool, header: String, display: DateDisplay) -> String {
-    var lines: [String] = []
-    if showHeader { lines.append(header) }
-    lines.append(contentsOf: events.map { eventLine(for: $0, display: display) })
-    return lines.joined(separator: "\n")
+/// One day's events under its header.
+public func formatFlat(_ events: [EventItem], header: String, display: DateDisplay) -> String {
+    ([header] + events.map { eventLine(for: $0, display: display) }).joined(separator: "\n")
 }
