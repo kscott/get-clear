@@ -32,17 +32,11 @@ public func timeMentions(in s: String) -> [TimeMention] {
     }
     return (timeRegex?.matches(in: s, range: NSRange(s.startIndex..., in: s)) ?? []).compactMap { m in
         guard let range = Range(m.range, in: s) else { return nil }
-        let hour: Int
-        let minute: Int
-        if let twelve = group(m, 1).flatMap(Int.init), let meridiem = group(m, 3)?.lowercased() {
-            hour = twelve % 12 + (meridiem == "pm" ? 12 : 0)
-            minute = group(m, 2).flatMap(Int.init) ?? 0
-        } else if let h = group(m, 4).flatMap(Int.init), let min = group(m, 5).flatMap(Int.init) {
-            hour = h
-            minute = min
-        } else {
-            return nil
-        }
+        // Groups 1–3 are the 12-hour form, 4–5 the 24-hour form; the pattern matches one or the other.
+        let number = { (i: Int) in group(m, i).flatMap(Int.init) ?? 0 }
+        let isPM = group(m, 3)?.lowercased() == "pm"
+        let hour = group(m, 1) != nil ? number(1) % 12 + (isPM ? 12 : 0) : number(4)
+        let minute = group(m, 1) != nil ? number(2) : number(5)
         return TimeMention(range: range, hour: hour, minute: minute, text: String(s[range]))
     }
 }

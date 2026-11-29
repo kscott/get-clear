@@ -31,7 +31,7 @@ public struct DateDisplay: Sendable {
     /// specific date. `specific` skips the friendly word, for a date that could surprise.
     public func day(_ date: Date, specific: Bool = false) -> String {
         if !specific, let word = friendlyWord(for: date) { return word }
-        return format(date, template: isThisYear(date) ? "EEEMMMd" : "EEEMMMdyyyy")
+        return format(date, isThisYear(date) ? .weekdayMonthDay : .weekdayMonthDayYear)
     }
 
     public func dayAndTime(_ date: Date, hasTime: Bool, specific: Bool = false) -> String {
@@ -65,10 +65,10 @@ public struct DateDisplay: Sendable {
         let startYear = cal.component(.year, from: r.start)
         let endYear = cal.component(.year, from: r.end)
         if startYear != endYear {
-            return "\(format(r.start, template: "MMMdyyyy")) – \(format(r.end, template: "MMMdyyyy"))"
+            return "\(format(r.start, .monthDayYear)) – \(format(r.end, .monthDayYear))"
         }
-        let endTemplate = isThisYear(r.end) ? "MMMd" : "MMMdyyyy"
-        return "\(format(r.start, template: "MMMd")) – \(format(r.end, template: endTemplate))"
+        let endForm: DateForm = isThisYear(r.end) ? .monthDay : .monthDayYear
+        return "\(format(r.start, .monthDay)) – \(format(r.end, endForm))"
     }
 
     // MARK: - Private
@@ -79,7 +79,7 @@ public struct DateDisplay: Sendable {
         case 0: return "today"
         case 1: return "tomorrow"
         case -1: return "yesterday"
-        case 2 ... 6: return format(date, template: "EEEE")
+        case 2 ... 6: return format(date, .weekday)
         default: return nil
         }
     }
@@ -88,39 +88,41 @@ public struct DateDisplay: Sendable {
         cal.component(.year, from: date) == cal.component(.year, from: clock.calendarToday)
     }
 
-    private func format(_ date: Date, template: String) -> String {
-        formatters.date(template).string(from: date)
+    private func format(_ date: Date, _ form: DateForm) -> String {
+        formatters.date(form).string(from: date)
     }
 }
 
-/// The display's formatters, one per template, all built in init and never changed after.
+/// The date forms the display uses, as localized-format templates.
+private enum DateForm: String, CaseIterable {
+    case weekdayMonthDay = "EEEMMMd" // Sat, Dec 5
+    case weekdayMonthDayYear = "EEEMMMdyyyy" // Sat, Dec 5, 2027
+    case monthDay = "MMMd" // Dec 5
+    case monthDayYear = "MMMdyyyy" // Dec 5, 2027
+    case weekday = "EEEE" // Saturday
+}
+
+/// The display's formatters, one per form, all built in init and never changed after.
 /// That is what makes sharing safe: DateFormatter formats safely from any thread, but a cache
 /// filled on first use is a data race, and parallel tests sharing one display crashed on it.
 private final class Formatters: @unchecked Sendable {
-    private static let templates = ["EEEMMMd", "EEEMMMdyyyy", "MMMd", "MMMdyyyy", "EEEE"]
-
     let time: DateFormatter
-    private let byTemplate: [String: DateFormatter]
-    private let calendar: Calendar
+    private let byForm: [DateForm: DateFormatter]
 
     init(calendar: Calendar) {
-        self.calendar = calendar
         time = Self.make(calendar)
         time.timeStyle = .short
         time.dateStyle = .none
-        byTemplate = Dictionary(uniqueKeysWithValues: Self.templates.map { template in
+        byForm = Dictionary(uniqueKeysWithValues: DateForm.allCases.map { form in
             let f = Self.make(calendar)
-            f.setLocalizedDateFormatFromTemplate(template)
-            return (template, f)
+            f.setLocalizedDateFormatFromTemplate(form.rawValue)
+            return (form, f)
         })
     }
 
-    /// A template outside the list gets a fresh formatter, uncached, rather than mutating.
-    func date(_ template: String) -> DateFormatter {
-        if let built = byTemplate[template] { return built }
-        let f = Self.make(calendar)
-        f.setLocalizedDateFormatFromTemplate(template)
-        return f
+    /// Every form is built in init, so the lookup always finds one; `time` is never reached.
+    func date(_ form: DateForm) -> DateFormatter {
+        byForm[form] ?? time
     }
 
     private static func make(_ calendar: Calendar) -> DateFormatter {

@@ -115,6 +115,11 @@ struct ParseDayPhraseTests {
             #expect(parseDayPhrase("not a date", cal: cal) == nil)
         }
 
+        @Test("three words ending in a year, with no month among them, are not a day")
+        func yearButNoMonth() {
+            #expect(parseDayPhrase("10 11 2027", cal: cal) == nil)
+        }
+
         @Test("three words with a non-number year are not a day")
         func badYear() {
             #expect(parseDayPhrase("march 10 soon", cal: cal) == nil)
