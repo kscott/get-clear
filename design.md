@@ -163,6 +163,32 @@ The parser is one shared implementation in GetClearKit, driven by a per-command 
 
 ---
 
+## Dates
+
+**Say it the way a person would, unless the date could surprise.** Output reads `due Friday`, `today at 3:00 PM`, `this week`, `in the next 30 days`. It switches to the specific date (`Sat, Dec 5`, with the year when it isn't this year) exactly when the friendly word would hide something:
+- a weekday moved to next week
+- a date moved to next year
+- you typed a date
+- a range crosses into another year
+- the night-owl window moved the day
+
+Specific everywhere reads like a log file. Friendly everywhere hides the moves that need to be seen.
+
+**One form everywhere.** A date just typed and a date read back from Reminders or Calendar look the same, in confirmations, lists, headers, and empty results. Times follow the Mac's 12- or 24-hour setting, and weeks follow its first day of the week.
+
+**The output says what it did, never why.** The date chosen is the whole confirmation. There's no note explaining the window or the next-week rule: a surprising date shows up as itself, and that's enough to catch it.
+
+**Empty results say what's missing, then when.** `No events Nov 20 – Nov 28.` `Nothing recorded Fri, Nov 27.` `No event matching 'Planning' in the next 30 days.` They never echo the typed words back, because the words are what the tool interpreted, and the dates are what it searched.
+
+**The person knows what day it is, but the hour can slip late at night.** Between midnight and 2am, each phrase gets the reading a person up late would mean, decided case by case rather than by one rule:
+- `tomorrow` means the day just begun.
+- Looking back (`what`, a future `reminders today`) means the day you're still in.
+- `calendar today` and "this week" look ahead, so they stay on the calendar day; showing a day with nothing left pending is never the common-sense answer.
+
+**Nothing is created already overdue.** A reminder due at a time that has passed isn't saved. The tool says so in one line, with the fix (`3pm has already passed today. Use a later time, or "tomorrow 3pm".`), and without stating the current time, which reads as nagging. A bare time means today: it's never quietly moved to tomorrow. A past calendar event is different: it's a real record, so it's allowed.
+
+---
+
 ## Setup is idempotent
 
 `<tool> setup` is safe to re-run at any time:

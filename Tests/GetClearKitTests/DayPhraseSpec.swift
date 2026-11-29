@@ -135,6 +135,11 @@ struct ParseDayPhraseTests {
             #expect(parseDayPhrase("2026-x-15", cal: cal) == nil)
         }
 
+        @Test("a lone number is not a day")
+        func loneNumber() {
+            #expect(parseDayPhrase("15", cal: cal) == nil)
+        }
+
         @Test("a numeric date with too many parts is not a day")
         func tooManyParts() {
             #expect(parseDayPhrase("1/2/3/4", cal: cal) == nil)

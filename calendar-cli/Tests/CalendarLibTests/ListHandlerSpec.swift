@@ -21,6 +21,14 @@ struct ListHandlerTests {
         }
     }
 
+    @Test("a calendar filter narrows the search to that subset's calendars")
+    func calendarFilter() async throws {
+        let config = CalendarConfig(subsets: ["work": ["Work"]])
+        _ = try await handleList(args: ["list", "7d"], store: store, calFilter: "work", config: config,
+                                 clock: pinnedClock(2026, 11, 28, 16))
+        #expect(store.eventQueries.first?.calendarIdentifiers == ["id-work"])
+    }
+
     @Test("a typed range that's empty is named by its dates")
     func emptyTypedRange() async throws {
         store.events = []

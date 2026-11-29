@@ -58,6 +58,27 @@ The threshold: if exercising a branch requires a permission dialog or a file to 
 
 ## Decision log
 
+### 2026-11-28 — Dates say what they resolved to; the night-owl window; nothing created overdue (spec 019)
+
+**Decision:** every command reads one `Clock` (GetClearKit: `now` + `calendar`) at the start and passes it to everything that resolves, checks, or shows a date. Handlers take `clock: Clock = .system`; only tests build a pinned one, so the constitution's "timestamps come from the system clock" holds. The calendar carries the Mac's first-day-of-week and 12/24-hour settings.
+
+**The night-owl window** (00:00–01:59, `Clock.nightOwlEndHour`) is two "todays": `calendarToday` and `dayYoureIn`, the previous day inside the window. Callers say which they want with an `Outlook`: `.ahead` (creating, calendar views) or `.back` (`what`, `recap`).
+- `DayReference` gains `.relative` so `today` / `tomorrow` / `yesterday` survive parsing until the outlook is known.
+- Weekdays and yearless dates count from `dayYoureIn`.
+- Spans are data (`Span`: week / month / year × last / this / next). `next` always counts from `dayYoureIn`, so it never skips a unit.
+- A look-back range ending on `dayYoureIn` runs on to `now`, so activity after midnight is still the same night.
+- The per-phrase table in spec 019 FR-009 / FR-009a is the source of which phrase reads which way; it was decided case by case with Ken, not derived from one rule.
+
+**A yearless date that is today means today** outside the window (FR-022), reversing that half of #211. Weekday names keep next-week.
+
+**`DateDisplay` is the only date and time formatter for people.** It shows a friendly word (`today`, `Friday`, `this week`) unless the date could surprise, and the specific `Sat, Dec 5[, 2027]` form otherwise. "Could surprise" is decided where the date is resolved (`ResolvedDay.isSurprising`, `ParsedRange.name == nil`), not in the formatter, because only resolution knows the phrase. Times use the short style, so a 24-hour Mac reads `15:00`; the system's narrow no-break space before AM/PM is kept (Ken). It replaced `formatDate`, `formatRangeDescription`, calendar's six module formatters, the activity log's header and `h:mma` times, `TimespanFormatter`'s time, and mail's display dates.
+
+**`ActivityQuery`** is the one `what` / `recap` preamble (#40's `what` half): it resolves looking back, reads the log (tool-filtered on every path, fixing per-tool `what` showing all tools on the default range), and reports the day shown. No output echoes typed text; empty results read "what's missing, then when".
+
+**Reminders never saves something already overdue** (`DueDateCheck`, RemindersLib). `add` checks before any store call; `change` parses the date once, merges a time onto the reminder's day, and checks before `update`. Messages say what was given and, for a time, the fix, but never the current time. `calendar add` is exempt: a past event is a real record.
+
+**Noticed, not acted on:** test targets can't share a file without a new package target, so `testCalendar` / `pinnedClock` are copied into each target's `Fixtures.swift` (GetClearKit, reminders, calendar). The fall-back night's repeated hour is left alone (Ken: "close enough").
+
 ### 2026-11-28 — One date grammar: the next one after today, never today (#211)
 
 **Decision:** `DayPhrase.swift` is the only place in the suite that reads a day: `parseDayPhrase` turns text into a `DayReference` (`.fixed` / `.yearless` / `.weekday`), and the reference resolves itself with `nextOccurrence(after:)` or `latestOccurrence(onOrBefore:)`. `parseDate` (due dates) adds only the time; `parseRange` / `parseSingleDate` (what to show) add only spans and "X to Y". Every form works in both: `yesterday` in due dates, a leading `on` in ranges.

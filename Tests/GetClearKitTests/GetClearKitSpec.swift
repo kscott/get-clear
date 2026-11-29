@@ -114,6 +114,21 @@ struct TimespanFormatterTests {
         func nilForEmptyEntries() {
             #expect(TimespanFormatter.timespan(from: []) == nil)
         }
+
+        @Test("spans the first to the last entry, each rounded to 15 minutes")
+        func firstToLast() {
+            let entries = [makeDate(16, 40), makeDate(9, 7)].map {
+                ActivityLogEntry(ts: $0, tool: "mail", cmd: "send", desc: "x", container: nil)
+            }
+            let span = TimespanFormatter.timespan(from: entries)
+            #expect(span.map { [$0.start, $0.end] } == [makeDate(9, 0), makeDate(16, 45)])
+        }
+
+        @Test("a single entry has no end")
+        func singleEntry() {
+            let entry = ActivityLogEntry(ts: makeDate(9, 7), tool: "mail", cmd: "send", desc: "x", container: nil)
+            #expect(TimespanFormatter.timespan(from: [entry])?.end == nil)
+        }
     }
 }
 
