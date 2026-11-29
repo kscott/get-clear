@@ -57,7 +57,7 @@ Output keeps the words a person would use (`today`, `Friday`, `this week`, `next
 
 ### User Story 2 — One date form everywhere (Priority: P1)
 
-Wherever the suite shows a specific date, it uses one form: abbreviated weekday, month, and day, plus the year when it isn't this year (`Sat, Nov 28`, `Mon, Mar 15, 2027`). That covers confirmations, empty-result messages, `what` and `recap` headers, `reminders list` and `show` rows, and calendar day headers. A date stored in Reminders and a date just typed look the same.
+Wherever the suite shows a date, it follows the same two rules: the friendly word when the date wouldn't surprise (Story 1), and otherwise one specific form, an abbreviated weekday, month, and day, plus the year when it isn't this year (`Sat, Nov 28`, `Mon, Mar 15, 2027`). That covers confirmations, empty-result messages, `what` and `recap` headers, `reminders list` and `show` rows, and calendar day headers. A date stored in Reminders and a date just typed look the same. In a list, the mix of friendly words and specific dates is the rule working: `Sat, Dec 5` next to `Friday` says the Saturday is next week.
 
 **Why this priority**: Two forms for the same date (a confirmation saying `Sat, Nov 28` above a list row saying `Nov 28, 2026`) is the inconsistency this feature exists to remove (Ken: "make dates consistent").
 
@@ -65,9 +65,17 @@ Wherever the suite shows a specific date, it uses one form: abbreviated weekday,
 
 **Acceptance Scenarios** (now is Saturday, Nov 28, 2026):
 
-1. **Given** a reminder due Fri, Dec 4, **When** `reminders list` and `reminders show` run, **Then** both show `Fri, Dec 4` (with the time when there is one).
-2. **Given** events on two days, **When** `calendar list week` runs, **Then** the day headers read `Sat, Nov 28` and `Sun, Nov 29`.
-3. **Given** a range across years (`calendar list "dec 20 to jan 5"`), **When** it runs, **Then** it's shown as `Dec 20, 2026 – Jan 5, 2027`.
+1. **Given** reminders due today, Fri, Dec 4 at 3pm, Sat, Dec 5, and Mon, Mar 15, 2027, **When** `reminders list` runs, **Then** the rows read:
+   ```
+   Pay rent         ·  due today
+   Water bill       ·  due Sat, Dec 5 · repeating
+   Call Dave        ·  due Friday at 3:00 PM · high
+   Renew passport   ·  due Mon, Mar 15, 2027
+   ```
+2. **Given** the same reminders, **When** `reminders show` runs on each, **Then** its `Due:` line reads the same as its list row.
+3. **Given** events today, tomorrow, Wednesday, and Sat, Dec 5, **When** `calendar list "7d"` runs, **Then** the day headers read `Today`, `Tomorrow`, `Wednesday`, `Sat, Dec 5`.
+4. **Given** a range across years (`calendar list "dec 20 to jan 5"`), **When** it runs, **Then** it's shown as `Dec 20, 2026 – Jan 5, 2027`.
+5. **Given** a Mac set to 24-hour time, **When** any of these show a time, **Then** it reads `at 15:00`.
 
 ---
 
@@ -147,7 +155,7 @@ A reminder whose due date or time has already passed when it's created (or chang
 
 ### Functional Requirements — The date form
 
-- **FR-001**: Every specific date the suite shows, stored or just resolved, MUST use one form: abbreviated weekday, abbreviated month, and day of month, plus the four-digit year when it isn't the current year (`Sat, Nov 28`, `Mon, Mar 15, 2027`). A time follows as `at 3:00 PM`. This replaces the suite's current six formats, including `reminders list` / `show` rows and calendar day headers.
+- **FR-001**: Every specific date the suite shows, stored or just resolved, MUST use one form: abbreviated weekday, abbreviated month, and day of month, plus the four-digit year when it isn't the current year (`Sat, Nov 28`, `Mon, Mar 15, 2027`). A time follows as `at <time>`, in the Mac's 12- or 24-hour setting (`at 3:00 PM`, or `at 15:00`), the same way the week start follows the Mac's first-day-of-week setting. This replaces the suite's current six date formats and three time formats, including `reminders list` / `show` rows and calendar day headers.
 - **FR-002**: Output MUST use the friendly relative word (`today`, `tomorrow`, `Friday`, `this week`, `next week`, `last week`, `in the next 30 days`) when the date is what anyone would assume. It MUST use the specific date (FR-001) when the date could surprise:
   - the night-owl window applied
   - a weekday moved to next week, or a yearless date moved to next year
@@ -189,7 +197,7 @@ A reminder whose due date or time has already passed when it's created (or chang
   | `calendar show Planning friday` | `No event matching 'Planning' Friday.` |
   | `calendar show Planning` (default 30 days) | `No event matching 'Planning' in the next 30 days.` |
 
-- **FR-007**: `what` (every tool and `get-clear`) and `get-clear recap` headers MUST follow FR-001/FR-002 when they show entries: a day header is the friendly word when it's today, or the specific date otherwise.
+- **FR-007**: `what` (every tool and `get-clear`) and `get-clear recap` headers MUST follow FR-001/FR-002 when they show entries. A single day that is today has no header, as now. Any other day, including the window's Friday at 1am and the last-active-day fallback, is headed with the friendly word or the specific date per FR-002.
 - **FR-008**: `calendar show` and `remove` searches are by event title. Their miss messages MUST say so (`No event matching 'X' …`), the same way `find` does, so an event title isn't mistaken for a calendar name.
 
 ### Functional Requirements — The night-owl window
@@ -284,7 +292,8 @@ The window is judged per phrase, by what the person wants from it, not derived f
 - **No explanatory note.** The output shows the date it chose and nothing about why. "I hate the note."
 - **Common sense per phrase, not one rule.** "You are applying too much strictness on when to use common sense. The phrase using 'today' is important." The FR-009 table decides each phrase by what the person wants from it. Looking at the day you're in (`reminders today`, `what`) uses the previous day, because the explicit time can slip your mind and that day's unfinished work is still real. Creating "today" or with a bare time uses the calendar day, because nothing should be overdue at birth. `calendar today` and spans use the calendar day, because the events are over.
 - **Friendly by default, specific when the date could surprise.** "We're losing all relative date statements — that feels like a loss that isn't desired. When the time is confusing, then we need specifics. Otherwise, be friendly." (FR-002)
-- **One date form everywhere, stored or resolved.** "Make dates consistent." (FR-001)
+- **One date form everywhere, stored or resolved.** "Make dates consistent." (FR-001) Lists and day headers use the friendly words too (Option A, with examples).
+- **Times follow the Mac's 12- or 24-hour setting** (`at 3:00 PM` on Ken's Mac), like the week start follows its first-day-of-week setting.
 - **Empty messages: what's missing, then when**, in one order across every command (FR-006).
 - **A yearless date that is today means today** during normal hours (FR-022). "The yearless date is more properly assumed to be current." Weekday names keep next-week; `monday to saturday` on a Saturday "starts in 2 days and extends."
 - **The clock is read once per command and passed in** (FR-023).
