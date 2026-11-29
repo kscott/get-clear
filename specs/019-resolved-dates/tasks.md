@@ -15,7 +15,7 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Confirm `./scripts/test` is green on `019-resolved-dates` and note the pass count. (A CLT "TestingMacros plugin not found" failure is the known toolchain flake; rerun.) No `Package.swift` change: every new file goes in an existing target.
+- [X] T001 Confirm `./scripts/test` is green on `019-resolved-dates` and note the pass count. (A CLT "TestingMacros plugin not found" failure is the known toolchain flake; rerun.) No `Package.swift` change: every new file goes in an existing target.
 
 ---
 
@@ -25,7 +25,7 @@
 
 **⚠️ CRITICAL**: no story phase starts until this phase is complete.
 
-- [ ] T002 Write `Tests/GetClearKitTests/ClockSpec.swift`, then create `Sources/GetClearKit/Clock.swift` per data-model.md: `Clock(now:calendar:)`, `Clock.system`, `Clock.nightOwlEndHour = 2`, `isInNightOwlWindow`, `calendarToday`, `dayYoureIn`, `today(for:)`, and `enum Outlook { case ahead, back }`. Spec cases, one assertion each:
+- [X] T002 Write `Tests/GetClearKitTests/ClockSpec.swift`, then create `Sources/GetClearKit/Clock.swift` per data-model.md: `Clock(now:calendar:)`, `Clock.system`, `Clock.nightOwlEndHour = 2`, `isInNightOwlWindow`, `calendarToday`, `dayYoureIn`, `today(for:)`, and `enum Outlook { case ahead, back }`. Spec cases, one assertion each:
   - in the window at 00:00:00 and 01:59:59; out at 02:00:00 and 23:59:59
   - `dayYoureIn` is the previous day inside the window and `calendarToday` outside it
   - `today(for: .back)` versus `.ahead` inside the window
