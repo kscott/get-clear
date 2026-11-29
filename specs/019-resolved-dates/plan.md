@@ -45,7 +45,7 @@ The seven `what` / `recap` preambles collapse into `ActivityQuery` (#40), so no 
 - Production always uses the system clock.
 
 **Scale/Scope**:
-- 4 new GetClearKit files plus specs (`Clock`, `DateDisplay`, `ActivityQuery`, and spans inside `RangeParser`).
+- 3 new GetClearKit files plus specs (`Clock`, `DateDisplay`, `ActivityQuery`). Spans go inside `RangeParser`.
 - 1 new RemindersLib file plus spec (`DueDateCheck`).
 - About 25 updated source files across GetClearKit, five Libs, and `Sources/GetClear`, with their specs.
 - `ARCHITECTURE.md` and `design.md` updated.

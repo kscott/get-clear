@@ -79,7 +79,7 @@
 
 - [ ] T008 [US1] Update `reminders-cli/Sources/RemindersLib/ReminderFormatter.swift`: `formatAddConfirmation` takes a `DateDisplay` and renders `due <dayAndTime(..., specific: parsedDate.isSurprising)>`. Update `reminders-cli/Tests/RemindersLibTests/ReminderFormatterSpec.swift` with the reminders rows of FR-005 and the contract.
 - [ ] T009 [US1] Update `reminders-cli/Sources/RemindersLib/ReminderChangeParsing.swift`: `changedDue` builds its `due → …` description with `DateDisplay` (specific when surprising). Update `reminders-cli/Tests/RemindersLibTests/ChangeCommandSpec.swift` with `due → Tuesday`.
-- [ ] T010 [US1] Update `calendar-cli/Sources/CalendarLib/AddHandler.swift`: the confirmation is `Added: <title> · <day> at <start> – <end> (<calendar>)`, or `· <day>, all day`, per `contracts/date-display.md`, with the specific day when `isSurprising`. Update `calendar-cli/Tests/CalendarLibTests/AddHandlerSpec.swift` for both rows.
+- [ ] T010 [US1] Update `calendar-cli/Sources/CalendarLib/AddHandler.swift`: the confirmation is `Added: <title> · <day> at <start> – <end> (<calendar>)`, or `· <day>, all day`, per `contracts/date-display.md`, with the specific day when `isSurprising`. Update `calendar-cli/Tests/CalendarLibTests/AddHandlerSpec.swift` for both rows, plus FR-021's accepted row: `calendar add "Standup" today 9am` at 4pm creates the event (no refusal).
 
 **Checkpoint**: US1 independently verifiable.
 
@@ -231,6 +231,7 @@ Phase 1 ─▶ Phase 2 (T002 → T003 → T004 → T005 → T006 ; T007 after T0
 - **Shared files:**
   - `ReminderFormatter.swift` is touched by T008 (US1) and T011 (US2): run T008 first.
   - `ReminderChangeParsing.swift` is touched by T009 (US1) and T026 (US4): run T009 first.
+  - `ActivityLogFormatter.swift` is touched by T014 (US2) and T017 (US2b), `RecapFormatter.swift` by T015 (US2) and T019 (US2b), and calendar `ListHandler` / `ShowHandler` / `RemoveHandler` by T012 (US2) and T020 (US2b). The strategy runs US2b before US2, so the US2b task goes first, and the US2 task then moves the remaining formatting onto `DateDisplay`.
 - **Commit rule:** each task's source and spec ship in one commit (review.md).
 
 ## Parallel opportunities

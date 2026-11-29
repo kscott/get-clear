@@ -49,7 +49,7 @@ Renew passport   ·  due Mon, Mar 15, 2027
 
 **`reminders show`**: `Due:      Friday at 3:00 PM`, the same as the row.
 
-**`calendar list "7d"`** day headers: `Today`, `Tomorrow`, `Wednesday`, `Sat, Dec 5`.
+**`calendar list "10d"`** day headers: `Today`, `Tomorrow`, `Wednesday`, `Sat, Dec 5`.
 
 **`calendar show`**: `When:` uses `dayAndTime` for the start, and the end time follows `–`.
 

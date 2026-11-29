@@ -73,7 +73,7 @@ Wherever the suite shows a date, it follows the same two rules: the friendly wor
    Renew passport   ·  due Mon, Mar 15, 2027
    ```
 2. **Given** the same reminders, **When** `reminders show` runs on each, **Then** its `Due:` line reads the same as its list row.
-3. **Given** events today, tomorrow, Wednesday, and Sat, Dec 5, **When** `calendar list "7d"` runs, **Then** the day headers read `Today`, `Tomorrow`, `Wednesday`, `Sat, Dec 5`.
+3. **Given** events today, tomorrow, Wednesday, and Sat, Dec 5, **When** `calendar list "10d"` runs, **Then** the day headers read `Today`, `Tomorrow`, `Wednesday`, `Sat, Dec 5`.
 4. **Given** a range across years (`calendar list "dec 20 to jan 5"`), **When** it runs, **Then** it's shown as `Dec 20, 2026 – Jan 5, 2027`.
 5. **Given** a Mac set to 24-hour time, **When** any of these show a time, **Then** it reads `at 15:00`.
 
@@ -230,7 +230,7 @@ The window is judged per phrase, by what the person wants from it, not derived f
 - **FR-009b**: `year` becomes a span alongside `week` and `month`: `year`, `this year`, `next year`, `last year`. Ranges accept it in every command that takes a range.
 
 - **FR-010**: The window MUST NOT change a date with an explicit year, or an ISO or US date with a year.
-- **FR-011**: The window MUST be applied in one shared place, so due dates, events, and ranges agree. Because the table depends on the phrase and the command, the shared day grammar MUST let each caller say which reading it wants (look back at the day the person is in, or the calendar day), and the table above is the only source of which caller uses which.
+- **FR-011**: The window MUST be applied in one shared place, so due dates, events, and ranges agree. Because the table depends on the phrase and the command, the shared day grammar MUST let each caller say which reading it wants (look back at the day the person is in, or the calendar day; the `Outlook` in the plan), and the table above is the only source of which caller uses which.
 - **FR-012**: The window boundary (2am) MUST be a single named value, not a literal repeated in code.
 - **FR-013**: A new command that resolves a day (such as `reminders today`, when it lands) MUST be added to the FR-009 table, with its reading decided by the same test, before it ships.
 - **FR-014**: The output MUST NOT explain why a date was chosen: no note about the window, next week, or next year. The full date (FR-001) is the whole confirmation; a surprising date is visible as itself. (Ken, 2026-11-28: the output says what it did, not its reasoning.)
@@ -238,7 +238,7 @@ The window is judged per phrase, by what the person wants from it, not derived f
 ### Functional Requirements — Nothing created overdue
 
 - **FR-017**: `reminders add`, and `reminders change` when it sets a due date, MUST refuse a due date or time that has already passed at the moment the command runs. Nothing is created or changed, and the command exits non-zero with a one-line message.
-- **FR-018**: The message MUST name what was given and suggest the fix, in one line, without stating the current time (that reads as nagging; Ken). Examples: `3pm has already passed today. Use a later time, or "tomorrow 3pm".` and `Sun, Nov 1 has already passed.` No other explanation, per FR-014.
+- **FR-018**: The message MUST name what was given, in one line, without stating the current time (that reads as nagging; Ken). For a passed time it also suggests the fix (a later time, or tomorrow). For a past date, the date alone is the message. Examples: `3pm has already passed today. Use a later time, or "tomorrow 3pm".` and `Sun, Nov 1 has already passed.` No other explanation, per FR-014.
 - **FR-019**: A bare time means today at that time, with an unstated `today` (Ken). It MUST NOT roll forward to the next day; a passed time is refused (FR-017), not reinterpreted. When creating, it follows the creating-`today` row of FR-009, so `3pm` at 1am Saturday is Sat, Nov 28 at 3pm.
 - **FR-020**: A date-only due date of today MUST be accepted at any hour; it isn't overdue until the day ends.
 - **FR-020a**: `reminders change "X" due <time>` with only a time MUST keep the reminder's existing day and replace its time; with no existing due date, the day is today. The result is then checked like any other (FR-017): if it has already passed, nothing changes. This includes a reminder that was already overdue, since changing only its time would leave it overdue (Ken, 2026-11-28). At 4pm Saturday, Nov 28, 2026:
@@ -300,10 +300,10 @@ The window is judged per phrase, by what the person wants from it, not derived f
 - **`change … due <time>` keeps the reminder's day and refuses a passed result, including on an already-overdue reminder** (FR-020a, decided row by row with Ken).
 - **Spans get the same smarts at their turnover.** Week, month, and year (the latter new as a span) follow FR-009a: looking ahead gives the new unit, looking back gives the one you're still in, and `next` never skips a unit. The week's turnover follows the machine's first-day-of-week setting.
 - **`reminders today` is decided now** (Friday at 1am Saturday). The command is coming, and its meaning has to make sense when it lands.
-- **Views stay on the calendar date.** `calendar today`, spans, and the default `what` / `recap` range never shift, because showing nothing pending is never the common-sense reading.
+- **Calendar views and forward-looking spans stay on the calendar date.** `calendar today` and `calendar week` never shift, because showing nothing pending is never the common-sense reading. `what` / `recap` look back, so their default range shows the day you're in (FR-009).
 - **Refusal messages don't state the current time.** "Adding the explicit time to the passed message feels like nagging."
 - **Nothing is created overdue, and a passed time is refused, not guessed.** "A bare time doesn't feel the same as a bare date." `call dave 3pm` at 4pm creates nothing and says why, without being annoying about it. Reminders only; a past calendar event is legitimate.
-- **"This week" at 1am Monday is the new week.** "This week" is forward-looking, so it follows the same rule as `calendar today`.
+- **"This week" at 1am Monday:** looking ahead (calendar), it's the new week, following the same rule as `calendar today`. Looking back (`what this week`), it's the week you're still in (FR-009a).
 
 ## Assumptions
 
