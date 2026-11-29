@@ -19,9 +19,7 @@ private func clock(_ hour: Int) -> Clock {
 
 private func activity(_ rangeText: String, at clock: Clock) throws -> ActivityResult {
     let range = try parseRange(rangeText, clock: clock, outlook: .back)
-    let day: Date? = range.isSingleDay ? range.start : nil
-    let isToday = day.map { clock.calendar.isDate($0, inSameDayAs: clock.calendarToday) } ?? false
-    return ActivityResult(range: range, entries: [], dayShown: day, isCalendarToday: isToday)
+    return ActivityResult(range: range, entries: [], dayShown: range.isSingleDay ? range.start : nil, clock: clock)
 }
 
 private let empty = RecapResult(groups: [], timespan: nil)

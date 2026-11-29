@@ -16,9 +16,8 @@ private func result(
     _ rangeText: String, at clock: Clock, entries: [ActivityLogEntry] = [], dayShown: Date? = nil
 ) throws -> ActivityResult {
     let range = try parseRange(rangeText, clock: clock, outlook: .back)
-    let day = dayShown ?? (range.isSingleDay ? range.start : nil)
-    let isToday = day.map { clock.calendar.isDate($0, inSameDayAs: clock.calendarToday) } ?? false
-    return ActivityResult(range: range, entries: entries, dayShown: day, isCalendarToday: isToday)
+    return ActivityResult(range: range, entries: entries, dayShown: dayShown ?? (range.isSingleDay ? range.start : nil),
+                          clock: clock)
 }
 
 private func entry(at clock: Clock) -> ActivityLogEntry {
@@ -39,6 +38,12 @@ struct ActivityLogFormatterTests {
         func nightOwl() throws {
             #expect(try ActivityLogFormatter.suiteWhat(result("today", at: oneAM), display: DateDisplay(clock: oneAM))
                 == "Nothing recorded Fri, Nov 27.")
+        }
+
+        @Test("just after midnight, a range through today ends on the day you're in, though it searched past midnight")
+        func nightOwlRange() throws {
+            #expect(try ActivityLogFormatter.suiteWhat(result("nov 20 to today", at: oneAM), display: DateDisplay(clock: oneAM))
+                == "Nothing recorded Nov 20 – Nov 27.")
         }
 
         @Test("a typed range is named by its dates, not the words typed")

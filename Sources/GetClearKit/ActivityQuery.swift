@@ -14,20 +14,27 @@ public struct ActivityResult {
     public let dayShown: Date?
     /// True when the day shown is the calendar day, which needs no header.
     public let isCalendarToday: Bool
+    /// True when the day shown should be named by its date: the window moved it, or the fallback
+    /// substituted it. Decided here, once, so every formatter agrees (spec 019 FR-002).
+    public let dayShownIsSurprising: Bool
 
-    public init(range: ParsedRange, entries: [ActivityLogEntry], dayShown: Date?, isCalendarToday: Bool) {
+    /// Derives both flags from `clock`, so every result (and every test) follows one rule.
+    public init(range: ParsedRange, entries: [ActivityLogEntry], dayShown: Date?, clock: Clock) {
+        let cal = clock.calendar
         self.range = range
         self.entries = entries
         self.dayShown = dayShown
-        self.isCalendarToday = isCalendarToday
+        isCalendarToday = dayShown.map { cal.isDate($0, inSameDayAs: clock.calendarToday) } ?? false
+        let substituted = dayShown.map { !cal.isDate($0, inSameDayAs: range.start) } ?? false
+        dayShownIsSurprising = range.name == nil || substituted
     }
 
-    /// The span shown: the range itself, or the whole substituted day when the fallback chose a
-    /// recent session instead. Recap gathers calendar and reminders over this.
+    /// The span shown: the range's search span, or the whole substituted day when the fallback
+    /// chose a recent session instead. Recap gathers calendar and reminders over this.
     public func span(calendar cal: Calendar) -> ClosedRange<Date> {
         guard let day = dayShown, !cal.isDate(day, inSameDayAs: range.start),
               let next = cal.date(byAdding: .day, value: 1, to: day)
-        else { return range.start ... range.end }
+        else { return range.start ... range.searchEnd }
         return day ... next.addingTimeInterval(-1)
     }
 }
@@ -48,19 +55,12 @@ public enum ActivityQuery {
     ) throws -> ActivityResult {
         let cal = clock.calendar
         let range = try parseRange(rangeText ?? "today", clock: clock, outlook: .back)
-        let span = range.start ... range.end
-        guard range.isSingleDay else {
+        let span = range.start ... range.searchEnd
+        guard range.isSingleDay, cal.isDate(range.start, inSameDayAs: clock.dayYoureIn) else {
             let entries = ActivityLogReader.entries(in: span, tool: tool, baseDirectory: baseDirectory)
-            return ActivityResult(range: range, entries: entries, dayShown: nil, isCalendarToday: false)
-        }
-        guard cal.isDate(range.start, inSameDayAs: clock.dayYoureIn) else {
-            let entries = ActivityLogReader.entries(in: span, tool: tool, baseDirectory: baseDirectory)
-            return ActivityResult(range: range, entries: entries, dayShown: range.start,
-                                  isCalendarToday: cal.isDate(range.start, inSameDayAs: clock.calendarToday))
+            return ActivityResult(range: range, entries: entries, dayShown: range.isSingleDay ? range.start : nil, clock: clock)
         }
         let shown = ActivityLogReader.entriesForDisplay(in: span, tool: tool, now: clock.now, baseDirectory: baseDirectory)
-        let day = cal.startOfDay(for: shown.dateUsed)
-        return ActivityResult(range: range, entries: shown.entries, dayShown: day,
-                              isCalendarToday: cal.isDate(day, inSameDayAs: clock.calendarToday))
+        return ActivityResult(range: range, entries: shown.entries, dayShown: cal.startOfDay(for: shown.dateUsed), clock: clock)
     }
 }

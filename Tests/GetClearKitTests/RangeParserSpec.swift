@@ -316,9 +316,15 @@ struct TurnoverTests {
         #expect(try start("this week", Self.mondayOneAM, .back) == midnight(2026, 11, 23))
     }
 
-    @Test("looking back, 'this week' runs on to now")
-    func thisWeekBackEndsNow() throws {
-        #expect(try parseRange("this week", clock: Self.mondayOneAM, outlook: .back).end == Self.mondayOneAM.now)
+    @Test("looking back, 'this week' searches on to now")
+    func thisWeekBackSearchesToNow() throws {
+        #expect(try parseRange("this week", clock: Self.mondayOneAM, outlook: .back).searchEnd == Self.mondayOneAM.now)
+    }
+
+    @Test("looking back, 'this week' still ends on the Sunday it means")
+    func thisWeekBackEndsSunday() throws {
+        let end = try parseRange("this week", clock: Self.mondayOneAM, outlook: .back).end
+        #expect(testCalendar().startOfDay(for: end) == midnight(2026, 11, 29))
     }
 
     @Test("'next week' is the new week, either way, so it never skips a week")
@@ -376,20 +382,6 @@ struct TurnoverTests {
     @Test("an N-day window still counts from now")
     func nDays() throws {
         #expect(try start("7d", Self.mondayOneAM, .back) == midnight(2026, 11, 30))
-    }
-}
-
-@Suite("parseRange(trailingArgs:default:clock:outlook:)")
-struct ParseRangeTrailingArgsTests {
-    @Test("uses the default when no range follows the command")
-    func usesDefault() throws {
-        #expect(try parseRange(trailingArgs: ["what"], default: "today", clock: afternoon, outlook: .back).isSingleDay)
-    }
-
-    @Test("joins the words after the command into one range")
-    func joinsTrailingWords() throws {
-        #expect(try parseRange(trailingArgs: ["what", "next", "week"], default: "today", clock: afternoon, outlook: .back)
-            .name == .span("next week"))
     }
 }
 

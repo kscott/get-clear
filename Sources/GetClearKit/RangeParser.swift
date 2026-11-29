@@ -39,22 +39,28 @@ public enum RangeName: Equatable, Sendable {
 
 public struct ParsedRange {
     public let start: Date
+    /// The end of the range's last day: what the range means, and what output names.
     public let end: Date
+    /// Where a search stops. It equals `end`, except that looking back inside the night-owl
+    /// window it runs on to now, so activity after midnight still counts as the same night.
+    public let searchEnd: Date
     /// True when the range covers exactly one calendar day.
     public let isSingleDay: Bool
     /// How to word the range in output; nil means show the specific dates (an explicit range,
     /// or one that could surprise).
     public let name: RangeName?
 
-    public init(start: Date, end: Date, isSingleDay: Bool, name: RangeName? = nil) {
+    public init(start: Date, end: Date, isSingleDay: Bool, name: RangeName? = nil, searchEnd: Date? = nil) {
         self.start = start
         self.end = end
+        self.searchEnd = searchEnd ?? end
         self.isSingleDay = isSingleDay
         self.name = name
     }
 
+    /// The span a search covers, `start` to `searchEnd`.
     public var interval: DateInterval {
-        DateInterval(start: start, end: end)
+        DateInterval(start: start, end: searchEnd)
     }
 }
 
@@ -62,14 +68,6 @@ public func parseRange(_ input: String, clock: Clock, outlook: Outlook) throws -
     let s = input.lowercased().trimmingCharacters(in: .whitespaces)
     let range = try unextendedRange(s, input: input, clock: clock, outlook: outlook)
     return extendedToNow(range, clock: clock, outlook: outlook)
-}
-
-/// Joins args after index 0 as a range string, falling back to `defaultStr`, and parses it.
-public func parseRange(
-    trailingArgs args: [String], default defaultStr: String, clock: Clock, outlook: Outlook
-) throws -> ParsedRange {
-    let str = args.count > 1 ? Array(args.dropFirst()).joined(separator: " ") : defaultStr
-    return try parseRange(str, clock: clock, outlook: outlook)
 }
 
 private func unextendedRange(_ s: String, input: String, clock: Clock, outlook: Outlook) throws -> ParsedRange {
@@ -101,12 +99,14 @@ private func unextendedRange(_ s: String, input: String, clock: Clock, outlook: 
 }
 
 /// Looking back inside the window, the day you're in runs on past midnight: activity from 12:30am
-/// is still Friday night to the person, so a range ending on that day ends at now instead.
+/// is still Friday night to the person, so a range ending on that day searches on to now. Its
+/// `end` stays the day it means, so output still names Friday.
 private func extendedToNow(_ range: ParsedRange, clock: Clock, outlook: Outlook) -> ParsedRange {
     guard outlook == .back, clock.isInNightOwlWindow,
           clock.calendar.isDate(range.end, inSameDayAs: clock.dayYoureIn)
     else { return range }
-    return ParsedRange(start: range.start, end: clock.now, isSingleDay: range.isSingleDay, name: range.name)
+    return ParsedRange(start: range.start, end: range.end, isSingleDay: range.isSingleDay, name: range.name,
+                       searchEnd: clock.now)
 }
 
 // MARK: - Explicit ranges

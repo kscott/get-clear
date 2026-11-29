@@ -54,6 +54,21 @@ struct ActivityQueryTests {
         }
     }
 
+    @Suite("arguments as typed")
+    struct TrailingArgs {
+        @Test("with nothing after the command word, the range is today")
+        func noRange() throws {
+            #expect(try ActivityQuery.resolve(trailingArgs: ["what"], tool: nil, clock: afternoon, baseDirectory: logDirectory([]))
+                .range.isSingleDay)
+        }
+
+        @Test("the words after the command word are joined into one range")
+        func joined() throws {
+            #expect(try ActivityQuery.resolve(trailingArgs: ["what", "last", "week"], tool: nil, clock: afternoon,
+                                              baseDirectory: logDirectory([])).range.name == .span("last week"))
+        }
+    }
+
     @Suite("an explicit range")
     struct ExplicitRange {
         @Test("reads every day in the range")
@@ -91,7 +106,7 @@ struct ActivityQueryTests {
         func substituted() {
             let today = try? parseRange("today", clock: afternoon, outlook: .back)
             let result = today.map {
-                ActivityResult(range: $0, entries: [], dayShown: midnight(2026, 11, 27), isCalendarToday: false)
+                ActivityResult(range: $0, entries: [], dayShown: midnight(2026, 11, 27), clock: afternoon)
             }
             #expect(result?.span(calendar: afternoon.calendar).lowerBound == midnight(2026, 11, 27))
         }

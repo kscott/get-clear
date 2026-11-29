@@ -35,8 +35,7 @@ public enum ActivityLogFormatter {
         }
         // The calendar day needs no header. Any other day is named, as its date when the window
         // moved it or the last-active-day fallback substituted it.
-        let substituted = !display.clock.calendar.isDate(day, inSameDayAs: result.range.start)
-        let header = result.isCalendarToday ? nil : display.header(day, specific: result.range.name == nil || substituted)
+        let header = result.isCalendarToday ? nil : display.header(day, specific: result.dayShownIsSurprising)
         return formatBlock(entries: result.entries, header: header, includeTool: includeTool, display: display)
     }
 
@@ -81,13 +80,10 @@ public enum ActivityLogFormatter {
             }
         }
 
-        // Footer: X of Y days recorded. A look-back range extended past midnight (the night-owl
-        // window) still covers the days up to the one you're in, not the new calendar day.
-        let lastDay = cal.component(.hour, from: range.end) < Clock.nightOwlEndHour
-            ? cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: range.end)) ?? range.end
-            : cal.startOfDay(for: range.end)
-        let totalDays = cal.dateComponents([.day], from: cal.startOfDay(for: range.start), to: lastDay)
-            .day.map { $0 + 1 } ?? 1
+        // Footer: X of Y days recorded, counted to the range's last day (its `end`, not the
+        // search's), so a look-back range searched past midnight still counts the days it means.
+        let totalDays = cal.dateComponents([.day], from: cal.startOfDay(for: range.start),
+                                           to: cal.startOfDay(for: range.end)).day.map { $0 + 1 } ?? 1
         if totalDays > 1 {
             lines.append("")
             lines.append("\(byDay.count) of \(totalDays) days recorded.")

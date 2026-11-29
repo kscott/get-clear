@@ -59,8 +59,7 @@ func formatRecap(_ result: RecapResult, activity: ActivityResult, display: DateD
     }
 
     if range.isSingleDay, let day = activity.dayShown {
-        let substituted = !display.clock.calendar.isDate(day, inSameDayAs: range.start)
-        var header = display.header(day, specific: range.name == nil || substituted)
+        var header = display.header(day, specific: activity.dayShownIsSurprising)
         if let ts = result.timespan {
             header += " · \(TimespanFormatter.format(first: ts.start, last: ts.end, display: display))"
         }
