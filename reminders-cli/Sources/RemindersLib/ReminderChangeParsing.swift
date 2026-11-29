@@ -25,6 +25,7 @@ public enum ReminderChangeError: Error, Equatable {
     case nothingToChange
     case unrecognizedRecurrence(String)
     case unrecognizedPriority(String)
+    case unrecognizedDate(String)
 }
 
 /// Converts a priority string to an EventKit priority integer.
@@ -44,20 +45,20 @@ public func parsePriority(_ s: String) -> Int? {
 /// - Parameter opts: Parsed options from the user's input string.
 /// - Parameter existingItem: The current reminder, used to populate `from:` in ValueChange.replaced
 ///   and to merge time-only input (e.g. "3pm") with an existing due date.
-/// - Parameter parsedDate: The handler's one parse of `opts.date` (spec 019 FR-023); parsed here
-///   only when the caller has none.
+/// - Parameter clock: The command's one reading of the clock (spec 019 FR-023); the date is
+///   parsed here, once, against it.
 /// - Throws: `ReminderChangeError.nothingToChange` if no recognized fields were specified.
 /// - Throws: `ReminderChangeError.unrecognizedRecurrence` if a repeat value was given but not parseable.
+/// - Throws: `ReminderChangeError.unrecognizedDate` if a due value was given but not parseable.
 /// - Throws: `ReminderHandlerError` if the new due date or time has already passed (FR-017, FR-020a).
 public func parseReminderChanges(
     _ opts: ParsedOptions,
     existingItem: ReminderItem,
-    parsedDate: ParsedDate? = nil,
-    clock: Clock = .system
+    clock: Clock
 ) throws -> ReminderChanges {
     // `due none` clears the date independently of every other field below — it arrives via the
     // `due` keyword now, so it is never dropped when another keyword precedes it (FR-012).
-    let (due, dueDescription) = try changedDue(opts, existingItem: existingItem, parsedDate: parsedDate, clock: clock)
+    let (due, dueDescription) = try changedDue(opts, existingItem: existingItem, clock: clock)
     let (recurrence, recurrenceDescription) = try changedRecurrence(opts, existingItem: existingItem)
     let (priority, priorityDescription) = try changedPriority(opts, existingItem: existingItem)
     let (note, noteDescription) = changedNote(opts, existingItem: existingItem)
@@ -81,13 +82,13 @@ public func parseReminderChanges(
 /// A time alone keeps the reminder's day (today when it has none); the result is refused if it
 /// has already passed, including on a reminder that was already overdue (FR-020a).
 private func changedDue(
-    _ opts: ParsedOptions, existingItem: ReminderItem, parsedDate: ParsedDate?, clock: Clock
+    _ opts: ParsedOptions, existingItem: ReminderItem, clock: Clock
 ) throws -> (ValueChange<DateComponents>, String?) {
     guard !opts.date.isEmpty else { return (.unchanged, nil) }
     if opts.date.lowercased() == "none" {
         return (.cleared, "due cleared")
     }
-    guard let pd = parsedDate ?? parseDate(opts.date, clock: clock) else { return (.unchanged, nil) }
+    guard let pd = parseDate(opts.date, clock: clock) else { throw ReminderChangeError.unrecognizedDate(opts.date) }
     let cal = clock.calendar
     let display = DateDisplay(clock: clock)
     if pd.hasTime, !pd.hasDate, let existing = existingItem.dueDateComponents {
@@ -96,12 +97,10 @@ private func changedDue(
         comps.hour = t.hour
         comps.minute = t.minute
         let merged = cal.date(from: comps) ?? pd.date
-        try checkDueNotPassed(ProposedDue(date: merged, hasTime: true, timeText: pd.timeText, dayFromReminder: true),
-                              clock: clock)
+        try checkDueNotPassed(ProposedDue(pd, date: merged, dayFromReminder: true), clock: clock)
         return (.replaced(from: existing, to: comps), "due → \(display.dayAndTime(merged, hasTime: true))")
     }
-    try checkDueNotPassed(ProposedDue(date: pd.date, hasTime: pd.hasTime, timeText: pd.timeText, dayFromReminder: false),
-                          clock: clock)
+    try checkDueNotPassed(ProposedDue(pd), clock: clock)
     let comps = dateComponents(from: pd)
     let change: ValueChange<DateComponents> = if let existing = existingItem.dueDateComponents {
         .replaced(from: existing, to: comps)

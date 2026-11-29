@@ -33,7 +33,7 @@ struct ReminderHelperRequestTests {
         opts.priority = "high"
         let request = try ReminderHelperRequest.update(
             identifier: "id-1",
-            changes: parseReminderChanges(opts, existingItem: makeItem())
+            changes: parseReminderChanges(opts, existingItem: makeItem(), clock: pinnedClock(2026, 11, 28, 16))
         )
         #expect(try jsonRoundTrip(request) == request)
     }

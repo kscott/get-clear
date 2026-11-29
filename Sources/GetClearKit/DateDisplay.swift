@@ -6,12 +6,21 @@
 
 import Foundation
 
-public struct DateDisplay: Sendable {
+public struct DateDisplay {
     /// The command's clock: its calendar groups days the same way the display words them.
     public let clock: Clock
+    /// Built once per display, on first use: a list of a few hundred rows reuses six formatters
+    /// instead of building one or two per row.
+    private let formatters: Formatters
 
     public init(clock: Clock) {
         self.clock = clock
+        formatters = Formatters(calendar: clock.calendar)
+    }
+
+    /// Whole calendar days from today to `date`'s day: 0 today, 1 tomorrow, −1 yesterday.
+    public func daysFromToday(_ date: Date) -> Int? {
+        cal.dateComponents([.day], from: clock.calendarToday, to: cal.startOfDay(for: date)).day
     }
 
     private var cal: Calendar {
@@ -33,10 +42,7 @@ public struct DateDisplay: Sendable {
     /// The short time style, so a Mac set to 24-hour time reads "15:00". The system's narrow
     /// no-break space before "PM" is kept: it's the correct typographic form (Ken).
     public func time(_ date: Date) -> String {
-        let f = formatter()
-        f.timeStyle = .short
-        f.dateStyle = .none
-        return f.string(from: date)
+        formatters.time.string(from: date)
     }
 
     /// A day as a heading: the same words as `day`, starting with a capital.
@@ -68,8 +74,7 @@ public struct DateDisplay: Sendable {
     // MARK: - Private
 
     private func friendlyWord(for date: Date) -> String? {
-        guard let days = cal.dateComponents([.day], from: clock.calendarToday, to: cal.startOfDay(for: date)).day
-        else { return nil }
+        guard let days = daysFromToday(date) else { return nil }
         switch days {
         case 0: return "today"
         case 1: return "tomorrow"
@@ -84,16 +89,39 @@ public struct DateDisplay: Sendable {
     }
 
     private func format(_ date: Date, template: String) -> String {
-        let f = formatter()
-        f.setLocalizedDateFormatFromTemplate(template)
-        return f.string(from: date)
+        formatters.date(template).string(from: date)
+    }
+}
+
+/// The display's formatters, one per template, built when first asked for.
+private final class Formatters {
+    private let calendar: Calendar
+    private var byTemplate: [String: DateFormatter] = [:]
+
+    init(calendar: Calendar) {
+        self.calendar = calendar
     }
 
-    private func formatter() -> DateFormatter {
+    lazy var time: DateFormatter = {
+        let f = make()
+        f.timeStyle = .short
+        f.dateStyle = .none
+        return f
+    }()
+
+    func date(_ template: String) -> DateFormatter {
+        if let cached = byTemplate[template] { return cached }
+        let f = make()
+        f.setLocalizedDateFormatFromTemplate(template)
+        byTemplate[template] = f
+        return f
+    }
+
+    private func make() -> DateFormatter {
         let f = DateFormatter()
-        f.calendar = cal
-        f.locale = cal.locale ?? .current
-        f.timeZone = cal.timeZone
+        f.calendar = calendar
+        f.locale = calendar.locale ?? .current
+        f.timeZone = calendar.timeZone
         return f
     }
 }

@@ -69,7 +69,7 @@ struct RemoteReminderStoreTests {
             let spy = SpyStore()
             var opts = ParsedOptions()
             opts.priority = "high"
-            let changes = try parseReminderChanges(opts, existingItem: makeItem())
+            let changes = try parseReminderChanges(opts, existingItem: makeItem(), clock: pinnedClock(2026, 11, 28, 16))
             try await remote(spy).update(identifier: "id-1", changes: changes)
             #expect(spy.updatedItems.map { "\($0.id) \($0.changes == changes)" } == ["id-1 true"])
         }

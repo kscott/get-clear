@@ -81,7 +81,7 @@ struct ParseReminderChangesTests {
         func throwsNothingToChange() {
             let opts = ParsedOptions()
             #expect(throws: ReminderChangeError.nothingToChange) {
-                try parseReminderChanges(opts, existingItem: noItem)
+                try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             }
         }
     }
@@ -92,7 +92,7 @@ struct ParseReminderChangesTests {
         func clearsDueWhenNone() throws {
             var opts = ParsedOptions()
             opts.date = "none"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             #expect(changes.due == .cleared)
         }
 
@@ -100,7 +100,7 @@ struct ParseReminderChangesTests {
         func addsDueClearedDescription() throws {
             var opts = ParsedOptions()
             opts.date = "none"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             #expect(changes.descriptions.contains("due cleared"))
         }
 
@@ -157,7 +157,7 @@ struct ParseReminderChangesTests {
         func leavesDueUnchanged() throws {
             var opts = ParsedOptions()
             opts.priority = "high"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             #expect(changes.due == .unchanged)
         }
 
@@ -263,7 +263,7 @@ struct ParseReminderChangesTests {
         func clearsRecurrenceWhenNone() throws {
             var opts = ParsedOptions()
             opts.recurrence = "none"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             guard case .cleared = changes.recurrence else {
                 Issue.record("expected .cleared")
                 return
@@ -274,7 +274,7 @@ struct ParseReminderChangesTests {
         func addsRepeatClearedDescription() throws {
             var opts = ParsedOptions()
             opts.recurrence = "none"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             #expect(changes.descriptions.contains("repeat cleared"))
         }
 
@@ -282,7 +282,7 @@ struct ParseReminderChangesTests {
         func addsRecurrence() throws {
             var opts = ParsedOptions()
             opts.recurrence = "weekly"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             guard case let .added(spec) = changes.recurrence else {
                 Issue.record("expected .added")
                 return
@@ -297,7 +297,7 @@ struct ParseReminderChangesTests {
             let existing = RecurrenceSpec(frequency: .daily, interval: 1)
             let item = ReminderItem(title: "Test", list: ReminderList(title: "Reminders"),
                                     recurrenceSpec: existing)
-            let changes = try parseReminderChanges(opts, existingItem: item)
+            let changes = try parseReminderChanges(opts, existingItem: item, clock: newYear)
             guard case let .replaced(from, to) = changes.recurrence else {
                 Issue.record("expected .replaced")
                 return
@@ -311,7 +311,7 @@ struct ParseReminderChangesTests {
             var opts = ParsedOptions()
             opts.recurrence = "garbage"
             #expect(throws: ReminderChangeError.unrecognizedRecurrence("garbage")) {
-                try parseReminderChanges(opts, existingItem: noItem)
+                try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             }
         }
 
@@ -319,7 +319,7 @@ struct ParseReminderChangesTests {
         func leavesRecurrenceUnchanged() throws {
             var opts = ParsedOptions()
             opts.priority = "high"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             guard case .unchanged = changes.recurrence else {
                 Issue.record("expected .unchanged")
                 return
@@ -333,7 +333,7 @@ struct ParseReminderChangesTests {
         func replacesPriorityHigh() throws {
             var opts = ParsedOptions()
             opts.priority = "high"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             #expect(changes.priority == .replaced(from: 0, to: 1))
         }
 
@@ -341,7 +341,7 @@ struct ParseReminderChangesTests {
         func replacesPriorityNone() throws {
             var opts = ParsedOptions()
             opts.priority = "none"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             #expect(changes.priority == .replaced(from: 0, to: 0))
         }
 
@@ -351,7 +351,7 @@ struct ParseReminderChangesTests {
             opts.priority = "low"
             let item = ReminderItem(title: "Test", list: ReminderList(title: "Reminders"),
                                     priority: 1)
-            let changes = try parseReminderChanges(opts, existingItem: item)
+            let changes = try parseReminderChanges(opts, existingItem: item, clock: newYear)
             #expect(changes.priority == .replaced(from: 1, to: 9))
         }
 
@@ -359,7 +359,7 @@ struct ParseReminderChangesTests {
         func addsPriorityArrowDescription() throws {
             var opts = ParsedOptions()
             opts.priority = "high"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             #expect(changes.descriptions.contains("priority → high"))
         }
 
@@ -367,7 +367,7 @@ struct ParseReminderChangesTests {
         func addsPriorityClearedDescription() throws {
             var opts = ParsedOptions()
             opts.priority = "none"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             #expect(changes.descriptions.contains("priority cleared"))
         }
 
@@ -375,7 +375,7 @@ struct ParseReminderChangesTests {
         func leavesPriorityUnchanged() throws {
             var opts = ParsedOptions()
             opts.note = "buy milk"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             #expect(changes.priority == .unchanged)
         }
 
@@ -385,7 +385,7 @@ struct ParseReminderChangesTests {
             opts.priority = "urgent"
             opts.note = "buy milk"
             #expect(throws: ReminderChangeError.unrecognizedPriority("urgent")) {
-                try parseReminderChanges(opts, existingItem: noItem)
+                try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             }
         }
 
@@ -394,7 +394,7 @@ struct ParseReminderChangesTests {
             var opts = ParsedOptions()
             opts.priority = "high"
             opts.date = "none"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             #expect(changes.priority == .replaced(from: 0, to: 1))
             #expect(changes.due == .cleared)
         }
@@ -406,7 +406,7 @@ struct ParseReminderChangesTests {
         func clearsNoteWhenNone() throws {
             var opts = ParsedOptions()
             opts.note = "none"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             #expect(changes.note == .cleared)
         }
 
@@ -414,7 +414,7 @@ struct ParseReminderChangesTests {
         func addsNote() throws {
             var opts = ParsedOptions()
             opts.note = "buy milk"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             #expect(changes.note == .added("buy milk"))
         }
 
@@ -424,7 +424,7 @@ struct ParseReminderChangesTests {
             opts.note = "buy milk"
             let item = ReminderItem(title: "Test", list: ReminderList(title: "Reminders"),
                                     notes: "old note")
-            let changes = try parseReminderChanges(opts, existingItem: item)
+            let changes = try parseReminderChanges(opts, existingItem: item, clock: newYear)
             #expect(changes.note == .replaced(from: "old note", to: "buy milk"))
         }
 
@@ -432,7 +432,7 @@ struct ParseReminderChangesTests {
         func addsNoteClearedDescription() throws {
             var opts = ParsedOptions()
             opts.note = "none"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             #expect(changes.descriptions.contains("note cleared"))
         }
 
@@ -440,7 +440,7 @@ struct ParseReminderChangesTests {
         func addsPlusNoteDescription() throws {
             var opts = ParsedOptions()
             opts.note = "buy milk"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             #expect(changes.descriptions.contains("+ note"))
         }
     }
@@ -451,7 +451,7 @@ struct ParseReminderChangesTests {
         func clearsURLWhenNone() throws {
             var opts = ParsedOptions()
             opts.url = "none"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             #expect(changes.url == .cleared)
         }
 
@@ -459,7 +459,7 @@ struct ParseReminderChangesTests {
         func addsURL() throws {
             var opts = ParsedOptions()
             opts.url = "https://example.com"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             let expected = try #require(URL(string: "https://example.com"))
             #expect(changes.url == .added(expected))
         }
@@ -472,7 +472,7 @@ struct ParseReminderChangesTests {
             let new = try #require(URL(string: "https://example.com"))
             let item = ReminderItem(title: "Test", list: ReminderList(title: "Reminders"),
                                     url: old)
-            let changes = try parseReminderChanges(opts, existingItem: item)
+            let changes = try parseReminderChanges(opts, existingItem: item, clock: newYear)
             #expect(changes.url == .replaced(from: old, to: new))
         }
 
@@ -480,7 +480,7 @@ struct ParseReminderChangesTests {
         func addsURLClearedDescription() throws {
             var opts = ParsedOptions()
             opts.url = "none"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             #expect(changes.descriptions.contains("url cleared"))
         }
 
@@ -488,7 +488,7 @@ struct ParseReminderChangesTests {
         func addsURLArrowDescription() throws {
             var opts = ParsedOptions()
             opts.url = "https://example.com"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             #expect(changes.descriptions.contains("url → https://example.com"))
         }
     }
@@ -499,7 +499,7 @@ struct ParseReminderChangesTests {
         func replacesListField() throws {
             var opts = ParsedOptions()
             opts.list = "Work"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             #expect(changes.list == .replaced(from: "Reminders", to: "Work"))
         }
 
@@ -507,14 +507,14 @@ struct ParseReminderChangesTests {
         func noThrowWhenOnlyList() {
             var opts = ParsedOptions()
             opts.list = "Work"
-            #expect(throws: Never.self) { try parseReminderChanges(opts, existingItem: noItem) }
+            #expect(throws: Never.self) { try parseReminderChanges(opts, existingItem: noItem, clock: newYear) }
         }
 
         @Test("does not add list to descriptions (caller handles it)")
         func noListInDescriptions() throws {
             var opts = ParsedOptions()
             opts.list = "Work"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             #expect(changes.descriptions.isEmpty)
         }
     }
@@ -526,7 +526,7 @@ struct ParseReminderChangesTests {
             var opts = ParsedOptions()
             opts.priority = "high"
             opts.note = "buy milk"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             #expect(changes.descriptions.count == 2)
         }
     }
@@ -543,7 +543,7 @@ struct ReminderChangesCodingTests {
         opts.note = "buy milk"
         opts.url = "https://example.com"
         opts.list = "Bills"
-        let changes = try parseReminderChanges(opts, existingItem: noItem)
+        let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
         #expect(try jsonRoundTrip(changes) == changes)
     }
 }

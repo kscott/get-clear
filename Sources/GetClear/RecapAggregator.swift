@@ -44,7 +44,7 @@ public enum RecapAggregator {
         calendars: (any CalendarStore)?,
         reminders: (any ReminderStore)?,
         calendarNames: [String]?,
-        clock: Clock = .system,
+        clock: Clock,
         baseDirectory: URL? = nil
     ) async -> RecapResult {
         async let calendarEvents = fetchCalendarEvents(

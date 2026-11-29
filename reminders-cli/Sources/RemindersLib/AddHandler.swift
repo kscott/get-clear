@@ -16,8 +16,7 @@ public func handleAdd(args: [String], store: any ReminderStore, clock: Clock = .
         parsedDate = nil
     } else if let d = parseDate(opts.date, clock: clock) {
         parsedDate = d
-        try checkDueNotPassed(ProposedDue(date: d.date, hasTime: d.hasTime, timeText: d.timeText, dayFromReminder: false),
-                              clock: clock)
+        try checkDueNotPassed(ProposedDue(d), clock: clock)
     } else {
         throw ReminderHandlerError("couldn't parse date: \(opts.date)")
     }

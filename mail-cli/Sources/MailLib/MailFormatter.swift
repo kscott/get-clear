@@ -26,9 +26,7 @@ private func parseISO8601(_ iso: String) -> Date? {
 /// today and yesterday, where the day alone says too little. An unparseable value is returned as is.
 public func formatReceived(_ iso: String, display: DateDisplay) -> String {
     guard let date = parseISO8601(iso) else { return iso }
-    let cal = display.clock.calendar
-    let days = cal.dateComponents([.day], from: cal.startOfDay(for: date), to: display.clock.calendarToday).day ?? 99
-    return display.dayAndTime(date, hasTime: (0 ... 1).contains(days))
+    return display.dayAndTime(date, hasTime: (-1 ... 0).contains(display.daysFromToday(date) ?? 99))
 }
 
 public func formatAddress(_ addr: [String: Any]) -> String {

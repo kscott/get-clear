@@ -60,7 +60,7 @@ func dueText(_ comps: DateComponents?, display: DateDisplay) -> String? {
 
 /// Returns the formatted row for a find result — bold title + dim list + optional due.
 /// The caller prepends calendarDot(hex: item.list.color).
-public func formatFindRow(_ item: ReminderItem, display: DateDisplay = DateDisplay(clock: .system)) -> String {
+public func formatFindRow(_ item: ReminderItem, display: DateDisplay) -> String {
     var meta = "  [\(item.list.title)]"
     if let due = dueText(item.dueDateComponents, display: display) {
         meta = "  ·  due \(due)" + meta
@@ -70,7 +70,7 @@ public func formatFindRow(_ item: ReminderItem, display: DateDisplay = DateDispl
 
 /// Returns the formatted row for a list entry — bold title + dim metadata suffix.
 /// The caller prepends calendarDot(hex: item.list.color, ansiEnabled:).
-public func formatListRow(_ item: ReminderItem, display: DateDisplay = DateDisplay(clock: .system)) -> String {
+public func formatListRow(_ item: ReminderItem, display: DateDisplay) -> String {
     let meta = metaLine(for: ReminderMeta(
         formattedDue: dueText(item.dueDateComponents, display: display).map { "due \($0)" },
         isRepeating: item.hasRecurrenceRules,
@@ -84,7 +84,7 @@ public func formatListRow(_ item: ReminderItem, display: DateDisplay = DateDispl
 // MARK: - Show formatter
 
 /// Returns the full detail block for the `show` command.
-public func formatShow(item: ReminderItem, display: DateDisplay = DateDisplay(clock: .system)) -> String {
+public func formatShow(item: ReminderItem, display: DateDisplay) -> String {
     var lines: [String] = []
     lines.append("Title:    \(item.title)")
     lines.append("List:     \(item.list.title)")
@@ -135,7 +135,7 @@ public struct AddConfirmationDetails {
 /// The due date reads as the person would say it ("due Friday"), or as the specific date when it
 /// could surprise ("due Sat, Dec 5" for next week's Saturday).
 public func formatAddConfirmation(
-    title: String, list: String, details: AddConfirmationDetails, display: DateDisplay = DateDisplay(clock: .system)
+    title: String, list: String, details: AddConfirmationDetails, display: DateDisplay
 ) -> String {
     var parts = ["Added: \(title) (in \(list))"]
     if let pd = details.date {

@@ -16,6 +16,18 @@ struct ProposedDue {
     let timeText: String?
     /// True when only a time was typed and the day came from the reminder (FR-020a).
     let dayFromReminder: Bool
+
+    init(date: Date, hasTime: Bool, timeText: String?, dayFromReminder: Bool) {
+        self.date = date
+        self.hasTime = hasTime
+        self.timeText = timeText
+        self.dayFromReminder = dayFromReminder
+    }
+
+    /// The due date as typed; `date` overrides the day when a time was merged onto the reminder's.
+    init(_ pd: ParsedDate, date: Date? = nil, dayFromReminder: Bool = false) {
+        self.init(date: date ?? pd.date, hasTime: pd.hasTime, timeText: pd.timeText, dayFromReminder: dayFromReminder)
+    }
 }
 
 /// Throws when `due` has already passed at `clock`. A date with no time is past only once its

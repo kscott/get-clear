@@ -7,6 +7,21 @@ import GetClearKit
 import RemindersLib
 import Testing
 
+/// Saturday, November 28, 2026 at 4pm: one display for tests that don't care which day it is.
+private let fixedDisplay = DateDisplay(clock: pinnedClock(2026, 11, 28, 16))
+
+private func show(_ item: ReminderItem) -> String {
+    formatShow(item: item, display: fixedDisplay)
+}
+
+private func findRow(_ item: ReminderItem) -> String {
+    formatFindRow(item, display: fixedDisplay)
+}
+
+private func confirm(title: String, list: String, details: AddConfirmationDetails) -> String {
+    formatAddConfirmation(title: title, list: list, details: details, display: fixedDisplay)
+}
+
 @Suite("metaLine")
 struct MetaLineTests {
     @Suite("no metadata")
@@ -184,7 +199,7 @@ struct FormatAddConfirmationTests {
     struct TitleOnly {
         @Test("includes 'Added:' prefix with title and list")
         func addedPrefix() {
-            let result = formatAddConfirmation(
+            let result = confirm(
                 title: "Pay rent", list: "Personal", details: AddConfirmationDetails()
             )
             #expect(result == "Added: Pay rent (in Personal)")
@@ -243,7 +258,7 @@ struct FormatAddConfirmationTests {
         @Test("appends recurrence description")
         func appendsRecurrenceDescription() {
             let spec = RecurrenceSpec(frequency: .monthly, interval: 1)
-            let result = formatAddConfirmation(
+            let result = confirm(
                 title: "Pay rent", list: "Personal", details: AddConfirmationDetails(recurrence: spec)
             )
             #expect(result.contains("repeat monthly"))
@@ -254,7 +269,7 @@ struct FormatAddConfirmationTests {
     struct WithPriority {
         @Test("appends priority label")
         func appendsPriorityLabel() {
-            let result = formatAddConfirmation(
+            let result = confirm(
                 title: "Pay rent", list: "Personal", details: AddConfirmationDetails(priority: "high")
             )
             #expect(result.contains("priority high"))
@@ -262,7 +277,7 @@ struct FormatAddConfirmationTests {
 
         @Test("omits priority segment when priority is empty")
         func omitsPriorityWhenEmpty() {
-            let result = formatAddConfirmation(
+            let result = confirm(
                 title: "Pay rent", list: "Personal", details: AddConfirmationDetails()
             )
             #expect(!result.contains("priority"))
@@ -273,7 +288,7 @@ struct FormatAddConfirmationTests {
     struct WithNote {
         @Test("appends '+ note' when hasNote is true")
         func appendsPlusNote() {
-            let result = formatAddConfirmation(
+            let result = confirm(
                 title: "Pay rent", list: "Personal", details: AddConfirmationDetails(hasNote: true)
             )
             #expect(result.contains("+ note"))
@@ -281,7 +296,7 @@ struct FormatAddConfirmationTests {
 
         @Test("omits note segment when hasNote is false")
         func omitsNoteWhenFalse() {
-            let result = formatAddConfirmation(
+            let result = confirm(
                 title: "Pay rent", list: "Personal", details: AddConfirmationDetails()
             )
             #expect(!result.contains("note"))
@@ -292,7 +307,7 @@ struct FormatAddConfirmationTests {
     struct WithURL {
         @Test("appends url value")
         func appendsURLValue() {
-            let result = formatAddConfirmation(
+            let result = confirm(
                 title: "Pay rent", list: "Personal", details: AddConfirmationDetails(url: "https://example.com")
             )
             #expect(result.contains("url https://example.com"))
@@ -300,7 +315,7 @@ struct FormatAddConfirmationTests {
 
         @Test("omits url segment when url is empty")
         func omitsURLWhenEmpty() {
-            let result = formatAddConfirmation(
+            let result = confirm(
                 title: "Pay rent", list: "Personal", details: AddConfirmationDetails()
             )
             #expect(!result.contains("url"))
@@ -312,7 +327,7 @@ struct FormatAddConfirmationTests {
         @Test("joins all segments with ' · '")
         func joinsAllSegments() {
             let spec = RecurrenceSpec(frequency: .weekly, interval: 1)
-            let result = formatAddConfirmation(
+            let result = confirm(
                 title: "Pay rent", list: "Personal",
                 details: AddConfirmationDetails(
                     recurrence: spec, priority: "high", hasNote: true, url: "https://example.com"
@@ -331,23 +346,23 @@ struct FormatAddConfirmationTests {
 struct FormatFindRowTests {
     @Test("includes the bold title")
     func includesBoldTitle() {
-        #expect(formatFindRow(makeItem()).contains("Pay rent"))
+        #expect(findRow(makeItem()).contains("Pay rent"))
     }
 
     @Test("includes the list title in brackets")
     func includesListInBrackets() {
-        #expect(formatFindRow(makeItem()).contains("[Personal]"))
+        #expect(findRow(makeItem()).contains("[Personal]"))
     }
 
     @Test("does not include a due prefix when no due date is set")
     func noDuePrefixWithoutDue() {
-        #expect(!formatFindRow(makeItem()).contains("due"))
+        #expect(!findRow(makeItem()).contains("due"))
     }
 
     @Test("includes a due prefix when a due date is set")
     func duePrefixWithDue() {
         let comps = DateComponents(calendar: .current, year: 2026, month: 6, day: 15)
-        #expect(formatFindRow(makeItem(dueDateComponents: comps)).contains("due"))
+        #expect(findRow(makeItem(dueDateComponents: comps)).contains("due"))
     }
 }
 
@@ -390,53 +405,53 @@ struct FormatListRowTests {
 struct FormatShowTests {
     @Test("includes the title")
     func includesTitle() {
-        #expect(formatShow(item: makeItem()).contains("Pay rent"))
+        #expect(show(makeItem()).contains("Pay rent"))
     }
 
     @Test("includes the list name")
     func includesListName() {
-        #expect(formatShow(item: makeItem()).contains("Personal"))
+        #expect(show(makeItem()).contains("Personal"))
     }
 
     @Test("does not include a Due line when no due date is set")
     func noDueLineWithoutDue() {
-        #expect(!formatShow(item: makeItem()).contains("Due:"))
+        #expect(!show(makeItem()).contains("Due:"))
     }
 
     @Test("includes the Due line when a due date is set")
     func dueLineWithDue() {
         let comps = DateComponents(calendar: .current, year: 2026, month: 6, day: 15)
-        #expect(formatShow(item: makeItem(dueDateComponents: comps)).contains("Due:"))
+        #expect(show(makeItem(dueDateComponents: comps)).contains("Due:"))
     }
 
     @Test("includes the Repeat line when recurrenceDescription is set")
     func repeatLineWhenSet() {
-        #expect(formatShow(item: makeItem(recurrenceDescription: "monthly")).contains("Repeat:   monthly"))
+        #expect(show(makeItem(recurrenceDescription: "monthly")).contains("Repeat:   monthly"))
     }
 
     @Test("does not include a Repeat line when recurrenceDescription is nil")
     func noRepeatLineWhenNil() {
-        #expect(!formatShow(item: makeItem()).contains("Repeat:"))
+        #expect(!show(makeItem()).contains("Repeat:"))
     }
 
     @Test("includes the Priority line for high priority")
     func priorityLineForHigh() {
-        #expect(formatShow(item: makeItem(priority: 1)).contains("Priority: high"))
+        #expect(show(makeItem(priority: 1)).contains("Priority: high"))
     }
 
     @Test("includes the Note line when notes is non-empty")
     func noteLineWhenNonEmpty() {
-        #expect(formatShow(item: makeItem(notes: "First of month")).contains("Note:     First of month"))
+        #expect(show(makeItem(notes: "First of month")).contains("Note:     First of month"))
     }
 
     @Test("does not include a Note line when notes is nil")
     func noNoteLineWhenNil() {
-        #expect(!formatShow(item: makeItem()).contains("Note:"))
+        #expect(!show(makeItem()).contains("Note:"))
     }
 
     @Test("includes the URL line when url is set")
     func urlLineWhenSet() throws {
         let url = try #require(URL(string: "https://example.com"))
-        #expect(formatShow(item: makeItem(url: url)).contains("URL:      https://example.com"))
+        #expect(show(makeItem(url: url)).contains("URL:      https://example.com"))
     }
 }
