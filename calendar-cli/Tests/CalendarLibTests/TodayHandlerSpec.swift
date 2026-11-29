@@ -7,6 +7,13 @@ struct TodayHandlerTests {
     let store = SpyCalendarStore()
     let config = CalendarConfig.empty
 
+    @Test("just after midnight, today is the calendar day just begun, since yesterday's events are over")
+    func nightOwlLooksAhead() async throws {
+        let clock = pinnedClock(2026, 11, 28, 1)
+        _ = try await handleToday(args: ["today"], store: store, calFilter: nil, config: config, clock: clock)
+        #expect(store.eventQueries.first?.range.start == clock.calendarToday)
+    }
+
     @Test("says what's missing, then when, when today is empty")
     func nothingScheduled() async throws {
         store.events = []

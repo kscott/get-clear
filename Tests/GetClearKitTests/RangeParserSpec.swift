@@ -293,6 +293,92 @@ struct RangeParserTests {
     }
 }
 
+@Suite("parseRange — spans at their turnover, inside the night-owl window")
+struct TurnoverTests {
+    /// Monday, Nov 30, 2026 at 1am: the day you're in is still Sunday, the last day of last week.
+    private static let mondayOneAM = pinnedClock(2026, 11, 30, 1)
+    /// Tuesday, Dec 1, 2026 at 1am: still November.
+    private static let decemberOneAM = pinnedClock(2026, 12, 1, 1)
+    /// Friday, Jan 1, 2027 at 1am: still New Year's Eve.
+    private static let newYearOneAM = pinnedClock(2027, 1, 1, 1)
+
+    private func start(_ s: String, _ clock: Clock, _ outlook: Outlook) throws -> Date {
+        try parseRange(s, clock: clock, outlook: outlook).start
+    }
+
+    @Test("looking ahead, 'this week' is the new week")
+    func thisWeekAhead() throws {
+        #expect(try start("this week", Self.mondayOneAM, .ahead) == midnight(2026, 11, 30))
+    }
+
+    @Test("looking back, 'this week' is the week you're still in")
+    func thisWeekBack() throws {
+        #expect(try start("this week", Self.mondayOneAM, .back) == midnight(2026, 11, 23))
+    }
+
+    @Test("looking back, 'this week' runs on to now")
+    func thisWeekBackEndsNow() throws {
+        #expect(try parseRange("this week", clock: Self.mondayOneAM, outlook: .back).end == Self.mondayOneAM.now)
+    }
+
+    @Test("'next week' is the new week, either way, so it never skips a week")
+    func nextWeek() throws {
+        #expect(try [start("next week", Self.mondayOneAM, .ahead), start("next week", Self.mondayOneAM, .back)]
+            == [midnight(2026, 11, 30), midnight(2026, 11, 30)])
+    }
+
+    @Test("looking ahead, 'last week' is the week just ending")
+    func lastWeekAhead() throws {
+        #expect(try start("last week", Self.mondayOneAM, .ahead) == midnight(2026, 11, 23))
+    }
+
+    @Test("looking back, 'last week' is the one before the week you're in")
+    func lastWeekBack() throws {
+        #expect(try start("last week", Self.mondayOneAM, .back) == midnight(2026, 11, 16))
+    }
+
+    @Test("at a turnover the span shows its dates, not its name")
+    func turnoverUnnamed() throws {
+        #expect(try parseRange("this week", clock: Self.mondayOneAM, outlook: .back).name == nil)
+    }
+
+    @Test("looking ahead on the 1st, 'next month' is December")
+    func nextMonthAhead() throws {
+        #expect(try start("next month", Self.decemberOneAM, .ahead) == midnight(2026, 12, 1))
+    }
+
+    @Test("looking back on the 1st, 'last month' is October")
+    func lastMonthBack() throws {
+        #expect(try start("last month", Self.decemberOneAM, .back) == midnight(2026, 10, 1))
+    }
+
+    @Test("looking back on New Year's Day, 'this year' is the year just ending")
+    func thisYearBack() throws {
+        #expect(try start("this year", Self.newYearOneAM, .back) == midnight(2026, 1, 1))
+    }
+
+    @Test("looking ahead on New Year's Day, 'this year' is the new year")
+    func thisYearAhead() throws {
+        #expect(try start("this year", Self.newYearOneAM, .ahead) == midnight(2027, 1, 1))
+    }
+
+    @Test("on a Sunday-start calendar, the week turns over Saturday night")
+    func sundayStart() throws {
+        let sundayOneAM = pinnedClock(2026, 11, 29, 1, calendar: testCalendar(firstWeekday: 1))
+        #expect(try start("this week", sundayOneAM, .back) == midnight(2026, 11, 22))
+    }
+
+    @Test("on a Monday-start calendar, Saturday night into Sunday is no turnover")
+    func mondayStartNoTurnover() throws {
+        #expect(try start("this week", pinnedClock(2026, 11, 29, 1), .ahead) == midnight(2026, 11, 23))
+    }
+
+    @Test("an N-day window still counts from now")
+    func nDays() throws {
+        #expect(try start("7d", Self.mondayOneAM, .back) == midnight(2026, 11, 30))
+    }
+}
+
 @Suite("parseRange(trailingArgs:default:clock:outlook:)")
 struct ParseRangeTrailingArgsTests {
     @Test("uses the default when no range follows the command")

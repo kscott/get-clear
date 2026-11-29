@@ -157,8 +157,8 @@
 **Goal**: the FR-009 and FR-009a tables hold at 00:00 and 01:59, and every form gets its normal answer at 02:00.
 **Independent Test**: the "Inside the window" and "Turnover" tables of `contracts/day-resolution.md`, plus Story 3's acceptance scenarios, on pinned clocks.
 
-- [ ] T021 [P] [US3] Extend `Tests/GetClearKitTests/DayPhraseSpec.swift` with every "Inside the window" day row of `contracts/day-resolution.md` at 1:00am Sat, Nov 28 (both outlooks, `isSurprising`), plus the same phrases at 02:00:00 getting their outside-the-window answers. Fix `DayPhrase.swift` for any row that fails.
-- [ ] T022 [P] [US3] Extend `Tests/GetClearKitTests/RangeParserSpec.swift` with every "Turnover" row of `contracts/day-resolution.md`:
+- [X] T021 [P] [US3] Extend `Tests/GetClearKitTests/DayPhraseSpec.swift` with every "Inside the window" day row of `contracts/day-resolution.md` at 1:00am Sat, Nov 28 (both outlooks, `isSurprising`), plus the same phrases at 02:00:00 getting their outside-the-window answers. Fix `DayPhrase.swift` for any row that fails.
+- [X] T022 [P] [US3] Extend `Tests/GetClearKitTests/RangeParserSpec.swift` with every "Turnover" row of `contracts/day-resolution.md`:
   - 1am Mon Nov 30, 1am Dec 1, 1am Jan 1 2027, both outlooks
   - the Sunday-start calendar at 1am Sun Nov 29
   - the Monday-start no-turnover row
@@ -167,7 +167,7 @@
   - turnover ranges have `friendly == nil`
 
   Fix `RangeParser.swift` for any row that fails.
-- [ ] T023 [US3] Add window tests at the handler level, one assertion each:
+- [X] T023 [US3] *(The ActivityQuery, reminders add, and formatter cases landed with US2b and US4; `TodayHandlerSpec` adds calendar today at 1am.)* Add window tests at the handler level, one assertion each:
   - `ActivityQuerySpec`: `what` at 1am covers Fri 00:00 → now, including an entry at 00:30 Sat, and has `dayShown` Fri
   - reminders `AddHandlerSpec`: at 12:30am Sat, `tomorrow`, `saturday`, `nov 28` and `today` are all due Sat, Nov 28; `tomorrow`'s confirmation is `due Sat, Nov 28`
   - calendar `ListHandlerSpec`: `calendar today` at 1am shows Sat

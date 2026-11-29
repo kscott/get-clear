@@ -229,6 +229,68 @@ struct ResolveDayTests {
     }
 }
 
+@Suite("resolveDay — inside the night-owl window (Sat, Nov 28, 2026, 1am)")
+struct ResolveDayNightOwlTests {
+    /// The day you're in is still Friday, Nov 27.
+    private static let oneAM = pinnedClock(2026, 11, 28, 1)
+    /// The window has just ended.
+    private static let twoAM = pinnedClock(2026, 11, 28, 2)
+
+    private func day(_ s: String, _ outlook: Outlook = .ahead, at clock: Clock = oneAM) -> ResolvedDay? {
+        resolveDay(s, clock: clock, outlook: outlook)
+    }
+
+    @Test("'today' looking ahead is the calendar day")
+    func todayAhead() {
+        #expect(day("today") == ResolvedDay(date: midnight(2026, 11, 28), isSurprising: false))
+    }
+
+    @Test("'today' looking back is the day you're in, which is surprising")
+    func todayBack() {
+        #expect(day("today", .back) == ResolvedDay(date: midnight(2026, 11, 27), isSurprising: true))
+    }
+
+    @Test("'tomorrow' is the day just begun, which is surprising")
+    func tomorrow() {
+        #expect(day("tomorrow") == ResolvedDay(date: midnight(2026, 11, 28), isSurprising: true))
+    }
+
+    @Test("'yesterday' looks back from the day you're in")
+    func yesterday() {
+        #expect(day("yesterday", .back)?.date == midnight(2026, 11, 26))
+    }
+
+    @Test("today's weekday is the day just begun, not next week")
+    func saturday() {
+        #expect(day("saturday")?.date == midnight(2026, 11, 28))
+    }
+
+    @Test("today's date is the day just begun, not next year")
+    func todaysDate() {
+        #expect(day("nov 28")?.date == midnight(2026, 11, 28))
+    }
+
+    @Test("the day you're in by date is still this year")
+    func dayYoureInDate() {
+        #expect(day("nov 27")?.date == midnight(2026, 11, 27))
+    }
+
+    @Test("a date with a year is unaffected")
+    func fixed() {
+        #expect(day("2026-11-28")?.date == midnight(2026, 11, 28))
+    }
+
+    @Test("at 2:00am the window is over: 'tomorrow' is Sunday")
+    func twoAMTomorrow() {
+        #expect(day("tomorrow", at: Self.twoAM)?.date == midnight(2026, 11, 29))
+    }
+
+    @Test("at 2:00am the window is over: today's weekday is next week")
+    func twoAMSaturday() {
+        #expect(day("saturday", at: Self.twoAM)?.date == midnight(2026, 12, 5))
+    }
+}
+
 @Suite("DayReference.latestOccurrence — the latest one on or before the end")
 struct LatestOccurrenceTests {
     @Test("a fixed date is itself")
