@@ -4,14 +4,14 @@ import Foundation
 import GetClearKit
 
 public func handleAdd(
-    args: [String], store: any CalendarStore, calFilter: String?, config: CalendarConfig
+    args: [String], store: any CalendarStore, calFilter: String?, config: CalendarConfig, clock: Clock = .system
 ) async throws -> String {
     let parsed = try parseCommand(
         Array(args.dropFirst()), shape: CalendarCommandShapes.add, wrapError: CalendarHandlerError.init
     )
     let title = parsed.identifiers[0]
     let dStr = parsed.bareDateRange ?? ""
-    guard let edt = parseEventDateTime(dStr.isEmpty ? "today" : dStr) else {
+    guard let edt = parseEventDateTime(dStr.isEmpty ? "today" : dStr, clock: clock) else {
         throw CalendarHandlerError("unrecognised date/time: \(dStr)")
     }
     let allCals = try await store.fetchCalendars()

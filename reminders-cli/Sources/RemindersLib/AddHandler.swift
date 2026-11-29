@@ -3,7 +3,7 @@
 import Foundation
 import GetClearKit
 
-public func handleAdd(args: [String], store: any ReminderStore) async throws -> String {
+public func handleAdd(args: [String], store: any ReminderStore, clock: Clock = .system) async throws -> String {
     let parsed = try parseCommand(
         Array(args.dropFirst()), shape: ReminderCommandShapes.add, wrapError: ReminderHandlerError.init
     )
@@ -18,7 +18,7 @@ public func handleAdd(args: [String], store: any ReminderStore) async throws -> 
     let parsedDate: ParsedDate?
     if opts.date.isEmpty {
         parsedDate = nil
-    } else if let d = parseDate(opts.date) {
+    } else if let d = parseDate(opts.date, clock: clock) {
         parsedDate = d
     } else {
         throw ReminderHandlerError("couldn't parse date: \(opts.date)")

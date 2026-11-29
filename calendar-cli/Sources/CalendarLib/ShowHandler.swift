@@ -4,13 +4,13 @@ import Foundation
 import GetClearKit
 
 public func handleShow(
-    args: [String], store: any CalendarStore, calFilter: String?, config: CalendarConfig
+    args: [String], store: any CalendarStore, calFilter: String?, config: CalendarConfig, clock: Clock = .system
 ) async throws -> String {
     let parsed = try parseCommand(
         Array(args.dropFirst()), shape: CalendarCommandShapes.show, wrapError: CalendarHandlerError.init
     )
     let title = parsed.identifiers[0]
-    let range = try resolvedRange(parsed.bareDateRange)
+    let range = try resolvedRange(parsed.bareDateRange, clock: clock)
     let ids = try await resolvedIdentifiers(calFilter: calFilter, config: config, store: store)
     let event: EventItem
     do {
@@ -22,7 +22,7 @@ public func handleShow(
     }
 
     var lines: [String] = [event.title]
-    let cal = Calendar.current
+    let cal = clock.calendar
     if event.isAllDay {
         lines.append("  Date:       \(eventDetailDateFormatter.string(from: event.startDate)) (all day)")
     } else {

@@ -1,6 +1,6 @@
 // DayPhrase.swift
 //
-// Reads one day phrase into a DayReference and resolves it against today. The single date
+// Reads one day phrase into a DayReference and resolves it against a Clock. The single date
 // grammar behind parseDate (due dates) and parseRange (what to show).
 //
 // Supported forms (an optional leading "on" is ignored):
@@ -12,40 +12,57 @@
 //   US date:        "3/10/2027", "3/10/27"
 //   Short date:     "3/15", "3-15"
 //
-// A weekday or a date with no year means the next one after today, never today itself:
-// whoever means today says "today".
+// Outside the night-owl window: a weekday means the next one after today; a date with no year
+// means this year's if it's today or later, otherwise next year's. Inside the window (before
+// 2am) both count from the day you're in, and `today` depends on the Outlook (see Clock).
 
 import Foundation
 
-/// A day as written: pinned to a date, a month and day still needing a year, or a weekday
-/// still needing a week.
+/// A day as written: pinned to a date, a month and day still needing a year, a weekday still
+/// needing a week, or a day counted from today.
 enum DayReference: Equatable {
     case fixed(Date)
     case yearless(month: Int, day: Int)
     case weekday(Int)
+    /// today 0, tomorrow +1, yesterday −1: kept as a phrase so the Outlook can decide which
+    /// "today" it counts from.
+    case relative(Int)
 
-    /// The next one after today. "march 15" said on March 15 is next year and "tuesday" said
-    /// on a Tuesday is next week, at any hour.
-    func nextOccurrence(after now: Date, cal: Calendar) -> Date? {
+    /// The day this reference means when said at `clock`, looking `outlook`.
+    func resolve(_ clock: Clock, outlook: Outlook) -> ResolvedDay? {
+        let cal = clock.calendar
         switch self {
         case let .fixed(date):
-            return date
-        case let .yearless(month, day):
-            let year = cal.component(.year, from: now)
-            guard let date = Self.date(year, month, day, cal) else { return nil }
-            return date > cal.startOfDay(for: now) ? date : Self.date(year + 1, month, day, cal)
+            return ResolvedDay(date: cal.startOfDay(for: date), isSurprising: true)
+        case let .relative(offset):
+            let base = offset == 0 ? clock.today(for: outlook) : clock.dayYoureIn
+            guard let date = cal.date(byAdding: .day, value: offset, to: base),
+                  let calendarReading = cal.date(byAdding: .day, value: offset, to: clock.calendarToday)
+            else { return nil }
+            return ResolvedDay(date: date, isSurprising: date != calendarReading)
         case let .weekday(num):
-            return cal.nextDate(after: now, matching: DateComponents(weekday: num), matchingPolicy: .nextTime)
+            guard let date = Self.nextWeekday(num, after: clock.dayYoureIn, cal),
+                  let calendarReading = Self.nextWeekday(num, after: clock.calendarToday, cal),
+                  let daysOut = cal.dateComponents([.day], from: clock.calendarToday, to: date).day
+            else { return nil }
+            return ResolvedDay(date: date, isSurprising: date != calendarReading || daysOut >= 7)
+        case let .yearless(month, day):
+            let anchor = clock.dayYoureIn
+            let year = cal.component(.year, from: anchor)
+            guard let thisYear = Self.date(year, month, day, cal) else { return nil }
+            let date = thisYear >= anchor ? thisYear : Self.date(year + 1, month, day, cal)
+            return date.map { ResolvedDay(date: $0, isSurprising: true) }
         }
     }
 
     /// The latest one on or before `end`. This is how the start of a range reads, so
     /// "december 20 to january 5" crosses the new year and "monday to friday" said on a
     /// Wednesday starts two days ago.
-    func latestOccurrence(onOrBefore end: Date, cal: Calendar) -> Date? {
+    func latestOccurrence(onOrBefore end: Date, clock: Clock, outlook: Outlook) -> Date? {
+        let cal = clock.calendar
         switch self {
-        case let .fixed(date):
-            return date
+        case .fixed, .relative:
+            return resolve(clock, outlook: outlook)?.date
         case let .yearless(month, day):
             let year = cal.component(.year, from: end)
             guard let date = Self.date(year, month, day, cal) else { return nil }
@@ -59,18 +76,41 @@ enum DayReference: Equatable {
     private static func date(_ year: Int, _ month: Int, _ day: Int, _ cal: Calendar) -> Date? {
         cal.date(from: DateComponents(year: year, month: month, day: day))
     }
+
+    private static func nextWeekday(_ num: Int, after day: Date, _ cal: Calendar) -> Date? {
+        cal.nextDate(after: day, matching: DateComponents(weekday: num), matchingPolicy: .nextTime)
+    }
 }
 
-/// Reads a day phrase, or nil when it isn't one. `now` anchors "today", "tomorrow" and
-/// "yesterday"; everything else is resolved later by the caller.
-func parseDayPhrase(_ s: String, cal: Calendar, now: Date) -> DayReference? {
+/// A day resolved from what someone typed.
+public struct ResolvedDay: Equatable, Sendable {
+    /// Midnight of the resolved day; a time, if any, is attached by the caller.
+    public let date: Date
+    /// True when the day could surprise the person (the window moved it, it landed a week or a
+    /// year out, or they typed a specific date), so output shows the specific date, not a word.
+    public let isSurprising: Bool
+
+    public init(date: Date, isSurprising: Bool) {
+        self.date = date
+        self.isSurprising = isSurprising
+    }
+}
+
+/// Reads `s` as a day phrase and resolves it at `clock`, or nil when it isn't one.
+public func resolveDay(_ s: String, clock: Clock, outlook: Outlook) -> ResolvedDay? {
+    parseDayPhrase(s, cal: clock.calendar)?.resolve(clock, outlook: outlook)
+}
+
+/// Reads a day phrase, or nil when it isn't one. Relative days stay relative; the caller
+/// resolves them against a Clock.
+func parseDayPhrase(_ s: String, cal: Calendar) -> DayReference? {
     let lower = s.lowercased().trimmingCharacters(in: .whitespaces)
         .replacingOccurrences(of: #"^on\s+"#, with: "", options: .regularExpression)
 
     switch lower {
-    case "today": return .fixed(now)
-    case "tomorrow": return cal.date(byAdding: .day, value: 1, to: now).map(DayReference.fixed)
-    case "yesterday": return cal.date(byAdding: .day, value: -1, to: now).map(DayReference.fixed)
+    case "today": return .relative(0)
+    case "tomorrow": return .relative(1)
+    case "yesterday": return .relative(-1)
     default: break
     }
 

@@ -48,11 +48,12 @@ public func parsePriority(_ s: String) -> Int? {
 /// - Throws: `ReminderChangeError.unrecognizedRecurrence` if a repeat value was given but not parseable.
 public func parseReminderChanges(
     _ opts: ParsedOptions,
-    existingItem: ReminderItem
+    existingItem: ReminderItem,
+    clock: Clock = .system
 ) throws -> ReminderChanges {
     // `due none` clears the date independently of every other field below — it arrives via the
     // `due` keyword now, so it is never dropped when another keyword precedes it (FR-012).
-    let (due, dueDescription) = changedDue(opts, existingItem: existingItem)
+    let (due, dueDescription) = changedDue(opts, existingItem: existingItem, clock: clock)
     let (recurrence, recurrenceDescription) = try changedRecurrence(opts, existingItem: existingItem)
     let (priority, priorityDescription) = try changedPriority(opts, existingItem: existingItem)
     let (note, noteDescription) = changedNote(opts, existingItem: existingItem)
@@ -74,14 +75,14 @@ public func parseReminderChanges(
 }
 
 private func changedDue(
-    _ opts: ParsedOptions, existingItem: ReminderItem
+    _ opts: ParsedOptions, existingItem: ReminderItem, clock: Clock
 ) -> (ValueChange<DateComponents>, String?) {
     guard !opts.date.isEmpty else { return (.unchanged, nil) }
     if opts.date.lowercased() == "none" {
         return (.cleared, "due cleared")
     }
-    guard let pd = parseDate(opts.date) else { return (.unchanged, nil) }
-    let cal = Calendar.current
+    guard let pd = parseDate(opts.date, clock: clock) else { return (.unchanged, nil) }
+    let cal = clock.calendar
     if pd.hasTime, !pd.hasDate, let existing = existingItem.dueDateComponents {
         // Time-only input — preserve existing date, update time only
         var comps = existing

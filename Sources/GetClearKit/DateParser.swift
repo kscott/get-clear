@@ -22,27 +22,45 @@ public struct ParsedDate {
     /// True when the input included an explicit date (day, weekday, month+day, ISO).
     /// False when the input was time-only ("3pm"), in which case date defaults to today.
     public let hasDate: Bool
+    /// The time as typed ("3pm", "3:30pm"), for messages that echo it back; nil without a time.
+    public let timeText: String?
+    /// True when the day could surprise the person, so output shows the specific date.
+    public let isSurprising: Bool
 
-    public init(date: Date, hasTime: Bool, hasDate: Bool) {
+    public init(date: Date, hasTime: Bool, hasDate: Bool, timeText: String? = nil, isSurprising: Bool = false) {
         self.date = date
         self.hasTime = hasTime
         self.hasDate = hasDate
+        self.timeText = timeText
+        self.isSurprising = isSurprising
     }
 }
 
-/// `now` exists so tests can pin the date; callers leave it at the default.
-public func parseDate(_ input: String, now: Date = Date()) -> ParsedDate? {
+/// A bare time carries an unstated `today`: the calendar day, whatever the outlook.
+public func parseDate(_ input: String, clock: Clock, outlook: Outlook = .ahead) -> ParsedDate? {
     let s = input.lowercased().trimmingCharacters(in: .whitespaces)
-    let cal = Calendar.current
+    let cal = clock.calendar
     let extracted = extractTimeComponents(from: s)
     let dayPart = extracted.dayPart.trimmingCharacters(in: .whitespaces)
 
-    guard let day = dayPart.isEmpty ? now : parseSingleDate(dayPart, cal: cal, now: now) else { return nil }
-    var components = cal.dateComponents([.year, .month, .day], from: day)
+    let day: ResolvedDay
+    if dayPart.isEmpty {
+        day = ResolvedDay(date: clock.calendarToday, isSurprising: false)
+    } else {
+        guard let resolved = resolveDay(dayPart, clock: clock, outlook: outlook) else { return nil }
+        day = resolved
+    }
+    var components = cal.dateComponents([.year, .month, .day], from: day.date)
     components.hour = extracted.hour
     components.minute = extracted.minute
     guard let date = cal.date(from: components) else { return nil }
-    return ParsedDate(date: date, hasTime: extracted.timePart != nil, hasDate: !dayPart.isEmpty)
+    return ParsedDate(
+        date: date,
+        hasTime: extracted.timePart != nil,
+        hasDate: !dayPart.isEmpty,
+        timeText: extracted.timePart.map { $0.replacingOccurrences(of: #"^at\s+"#, with: "", options: .regularExpression) },
+        isSurprising: day.isSurprising
+    )
 }
 
 /// The day text with any time phrase removed, the resolved hour/minute (defaulting to 9:00 when

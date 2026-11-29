@@ -2,7 +2,7 @@
 
 import GetClearKit
 
-public func handleChange(args: [String], store: any ReminderStore) async throws -> String {
+public func handleChange(args: [String], store: any ReminderStore, clock: Clock = .system) async throws -> String {
     let parsed = try parseCommand(
         Array(args.dropFirst()), shape: ReminderCommandShapes.change, wrapError: ReminderHandlerError.init
     )
@@ -16,12 +16,12 @@ public func handleChange(args: [String], store: any ReminderStore) async throws 
         throw storeError(title: title, list: list, cmd: "change", err)
     }
     let opts = parseOptions(from: parsed)
-    if !opts.date.isEmpty, opts.date.lowercased() != "none", parseDate(opts.date) == nil {
+    if !opts.date.isEmpty, opts.date.lowercased() != "none", parseDate(opts.date, clock: clock) == nil {
         throw ReminderHandlerError("couldn't parse date: \(opts.date)")
     }
     let changes: ReminderChanges
     do {
-        changes = try parseReminderChanges(opts, existingItem: item)
+        changes = try parseReminderChanges(opts, existingItem: item, clock: clock)
     } catch ReminderChangeError.nothingToChange {
         throw ReminderHandlerError("nothing to change — specify a date, repeat, priority, note, url, or list")
     } catch let ReminderChangeError.unrecognizedRecurrence(s) {

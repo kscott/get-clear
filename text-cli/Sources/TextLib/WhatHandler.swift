@@ -4,9 +4,9 @@
 import Foundation
 import GetClearKit
 
-public func handleWhat(args: [String]) throws -> String {
+public func handleWhat(args: [String], clock: Clock = .system) throws -> String {
     let rangeStr = args.count > 1 ? Array(args.dropFirst()).joined(separator: " ") : "today"
-    let range = try parseRange(rangeStr)
+    let range = try parseRange(rangeStr, clock: clock, outlook: .back)
     let entries: [ActivityLogEntry]
     let dateUsed: Date
     if rangeStr == "today" {

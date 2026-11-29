@@ -4,9 +4,9 @@
 import Foundation
 import GetClearKit
 
-func handleWhat(args: [String]) async throws {
+func handleWhat(args: [String], clock: Clock = .system) async throws {
     let rangeStr = args.count > 1 ? Array(args.dropFirst()).joined(separator: " ") : "today"
-    let range = try parseRange(rangeStr)
+    let range = try parseRange(rangeStr, clock: clock, outlook: .back)
     let isToday = rangeStr == "today"
     let entries: [ActivityLogEntry]
     var dateUsed = Date()

@@ -145,7 +145,8 @@ A reminder whose due date or time has already passed when it's created (or chang
 - **`today` with a time inside the window** (`today 9pm` at 1am Saturday) is Sat, Nov 28 at 9pm. `today 1:30am` at 1am is half an hour away, so it's accepted.
 - **`today` and `tomorrow` agree for two hours**: between midnight and 2am, both mean the calendar day that just began. `today` because it's an explicit reading, `tomorrow` because the window stops it skipping a day.
 - **`yesterday` inside the window** looks back from the previous day (Thu, Nov 26 at 1am Saturday). It is the one word that points at a day that's over, because looking back is what it's for. That's useful for `what` and `recap`. As a reminder's due date it's refused (FR-017), like any past date.
-- **Daylight-saving night**: the window is wall-clock 00:00–01:59 local. On a night when 2am is skipped or repeated, it ends when the local clock first reads 2:00.
+- **Daylight-saving nights**: the window is wall-clock 00:00–01:59 local. On the spring-forward night (2:00 becomes 3:00) it ends at 3:00. On the fall-back night (2:00 daylight becomes 1:00 standard, so 1:00–1:59 happens twice), it lasts three real hours and ends at the only 2:00. "The previous day" is counted in calendar days, never 24 hours of seconds.
+- **A typed time in the repeated hour** (fall-back night) is left alone: `1:45am` means the first 1:45. At the second 1:30, that one has passed and is refused. Ken: "leave that night alone. it will be close enough."
 - **Stored dates** (`reminders list`, `reminders show`, calendar rows and day headers) use the same form as resolved dates (FR-001). A date reads the same whether it was just typed or read from the store.
 - **Claude-driven use**: Claude reads the confirmation like a person does. The suite form must be unambiguous enough that Claude can repeat it back ("I set it for Sat, Nov 28") without recomputing.
 

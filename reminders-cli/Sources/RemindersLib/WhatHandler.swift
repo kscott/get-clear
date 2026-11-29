@@ -4,8 +4,8 @@
 import Foundation
 import GetClearKit
 
-public func handleWhat(args: [String]) async throws -> String {
-    let range = try parseRange(trailingArgs: args, default: "today")
+public func handleWhat(args: [String], clock: Clock = .system) async throws -> String {
+    let range = try parseRange(trailingArgs: args, default: "today", clock: clock, outlook: .back)
     let rangeStr = args.count > 1 ? Array(args.dropFirst()).joined(separator: " ") : "today"
     let isToday = rangeStr == "today"
     var dateUsed = Date()

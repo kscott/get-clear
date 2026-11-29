@@ -32,28 +32,28 @@
   - the spring-forward night (2am skipped): out at 03:00
   - the fall-back night: in at the repeated 01:30
   - `dayYoureIn` across a month and a year boundary (1am Dec 1, 1am Jan 1)
-- [ ] T003 Update `Sources/GetClearKit/DayPhrase.swift` and `Tests/GetClearKitTests/DayPhraseSpec.swift`:
+- [X] T003 Update `Sources/GetClearKit/DayPhrase.swift` and `Tests/GetClearKitTests/DayPhraseSpec.swift`:
   - add `DayReference.relative(Int)`; `parseDayPhrase` returns `.relative(0/1/−1)` for today/tomorrow/yesterday, not `.fixed`
   - add `struct ResolvedDay { date; isSurprising }` and `DayReference.resolve(_ clock: Clock, outlook: Outlook) -> ResolvedDay?` per the research.md R3 table: `.relative(0)` → `clock.today(for: outlook)`; `.relative(n)` → `dayYoureIn + n`; `.weekday` → strictly after `dayYoureIn`; `.yearless` → **on or after** `dayYoureIn` this year, else next year (FR-022)
   - `isSurprising` per data-model.md
   - `latestOccurrence(onOrBefore:clock:)` handles `.relative` like `.fixed`
   - remove `nextOccurrence(after:cal:)`, and update `parseExplicitRange` to the new API
   - spec covers every **"Outside the window"** day row of `contracts/day-resolution.md` (both outlooks, with `isSurprising`), and replaces the #211 test "today's date is next year's" with FR-022's "a yearless date that is today is today"
-- [ ] T004 Update `Sources/GetClearKit/DateParser.swift` and `Tests/GetClearKitTests/DateParserSpec.swift`:
+- [X] T004 Update `Sources/GetClearKit/DateParser.swift` and `Tests/GetClearKitTests/DateParserSpec.swift`:
   - the signature becomes `parseDate(_:clock:outlook: = .ahead)`
   - `ParsedDate` gains `timeText` (the matched time as typed, `at ` stripped) and `isSurprising` (from `ResolvedDay`; false for a bare time)
   - the day comes from `parseSingleDate`'s new clock path
   - pin every existing `DateParserSpec` case to a clock
   - add `timeText` cases (`3pm`, `3:30pm`, `at 12:15am`)
   - keep `formatDate` for now; it's deleted in T027
-- [ ] T005 Update `Sources/GetClearKit/RangeParser.swift` and `Tests/GetClearKitTests/RangeParserSpec.swift`:
+- [X] T005 Update `Sources/GetClearKit/RangeParser.swift` and `Tests/GetClearKitTests/RangeParserSpec.swift`:
   - add internal `Span(unit: .week | .month | .year, offset: −1 | 0 | +1)` with `resolve(_:outlook:)` per the research.md R4 table, and parse `week` / `this|next|last week|month|year` / `month` / `year` into it (FR-009b adds `year`)
   - `parseRange(_:clock:outlook:)` and `parseRange(trailingArgs:default:clock:outlook:)` replace the `now:` forms; `parseSingleDate(_:clock:outlook:)` uses `DayReference.resolve`
   - add `ParsedRange.friendly`, set per data-model.md (`today` / `Friday` / `this week` / `next month` / `this year` / `in the next N days`; nil for explicit ranges, surprising days, and cross-year)
   - R5: a `.back` range inside the window that ends on `dayYoureIn` has its `end` extended to `clock.now`
   - spec covers the outside-the-window range rows of `contracts/day-resolution.md`, year spans, and `friendly` for each
   - keep `formatRangeDescription` for now; it's deleted in T027
-- [ ] T006 Update every caller of `parseDate` / `parseRange` / `parseSingleDate` / `parseEventDateTime` to take a `clock: Clock = .system` handler parameter and pass `clock` plus the outlook. Read the clock once per command (FR-023): no handler calls `Date()` or `Calendar.current` for date logic. Outlook `.ahead` everywhere in this task. `what` / `recap` callers move to `ActivityQuery` with `.back` in US2b, but compile here with `.ahead` unchanged.
+- [X] T006 *(Done 2026-11-28. Sources, `EventDateTimeSpec`, and `ActivityLogSpec` moved. The reminders/calendar handler specs still pass relative words on the real clock; they're pinned when T008, T010, T011, T020, and T025 rewrite them. `parseSingleDate` was replaced by a public `resolveDay(_:clock:outlook:) -> ResolvedDay` so calendar can carry `isSurprising`; `ParsedRange.friendly: String?` became `name: RangeName?`, and DateDisplay words it.)* Update every caller of `parseDate` / `parseRange` / `parseSingleDate` / `parseEventDateTime` to take a `clock: Clock = .system` handler parameter and pass `clock` plus the outlook. Read the clock once per command (FR-023): no handler calls `Date()` or `Calendar.current` for date logic. Outlook `.ahead` everywhere in this task. `what` / `recap` callers move to `ActivityQuery` with `.back` in US2b, but compile here with `.ahead` unchanged.
   - `reminders-cli/Sources/RemindersLib/{AddHandler,ChangeHandler,ReminderChangeParsing}.swift`
   - `calendar-cli/Sources/CalendarLib/{EventDateTime,AddHandler,ListHandler,FindHandler,ShowHandler,RemoveHandler,NextHandler,WhatHandler}.swift`
   - the `WhatHandler`s in contacts, mail and text
@@ -187,8 +187,7 @@
   - a timed due has passed if `date <= now`; a date-only due has passed if its day is before `calendarToday` (FR-020)
   - messages exactly per `contracts/refusals.md`, with the typed time echoed as typed, the full date and time when `dayFromReminder`, and no current time
   - throws `ReminderHandlerError`
-  - spec has one test per refusal row and one per accepted row
-- [ ] T025 [US4] Update `reminders-cli/Sources/RemindersLib/AddHandler.swift`: resolve the date and call `checkDueNotPassed` **before** `store.fetchLists()` (R9). Update `AddHandlerSpec`: each `reminders add` row of `contracts/refusals.md` throws the message, and the spy store records no `fetchLists` and no `add`. `today` (date only) is accepted.
+  - spec has one test per refusal row and one per accepted row- [ ] T025 [US4] Update `reminders-cli/Sources/RemindersLib/AddHandler.swift`: resolve the date and call `checkDueNotPassed` **before** `store.fetchLists()` (R9). Update `AddHandlerSpec`: each `reminders add` row of `contracts/refusals.md` throws the message, and the spy store records no `fetchLists` and no `add`. `today` (date only) is accepted.
 - [ ] T026 [US4] Update `reminders-cli/Sources/RemindersLib/ChangeHandler.swift` and `ReminderChangeParsing.swift`:
   - the handler parses the date once and passes the `ParsedDate` into `parseReminderChanges` (no second `parseDate`, FR-023)
   - a time-only change merges onto the reminder's day (FR-020a); with no due date it uses today

@@ -6,7 +6,7 @@ import Foundation
 import GetClearKit
 import ReminderStoreFactory
 
-func handleRecap(args: [String]) async throws {
+func handleRecap(args: [String], clock: Clock = .system) async throws {
     var config = loadGetClearConfig()
     if !config.isRecapConfigured {
         print("First, choose which calendars to include in recap.\n")
@@ -20,7 +20,7 @@ func handleRecap(args: [String]) async throws {
         Array(args.dropFirst()), shape: GetClearCommandShapes.recap, wrapError: GetClearError.init
     )
     let rangeStr = parsed.bareDateRange ?? "today"
-    let range = try parseRange(rangeStr)
+    let range = try parseRange(rangeStr, clock: clock, outlook: .back)
     let isToday = rangeStr == "today"
 
     // FR-018: early in the day there may be no log entries yet — show the last active day

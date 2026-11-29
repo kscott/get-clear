@@ -7,7 +7,7 @@ import GetClearKit
 // MARK: - handleList
 
 public func handleList(
-    args: [String], store: any CalendarStore, calFilter: String?, config: CalendarConfig
+    args: [String], store: any CalendarStore, calFilter: String?, config: CalendarConfig, clock: Clock = .system
 ) async throws -> String {
     let parsed = try parseCommand(
         Array(args.dropFirst()), shape: CalendarCommandShapes.list, wrapError: CalendarHandlerError.init
@@ -15,19 +15,19 @@ public func handleList(
     guard let rangeStr = parsed.bareDateRange else {
         throw CalendarHandlerError("provide a range (e.g. today, week, 7d, \"march 15 to march 20\")")
     }
-    let range = try parseRange(rangeStr)
+    let range = try parseRange(rangeStr, clock: clock, outlook: .ahead)
     return try await fetchAndFormat(store: store, calFilter: calFilter, config: config, range: range)
 }
 
 // MARK: - handleToday
 
 public func handleToday(
-    args: [String], store: any CalendarStore, calFilter: String?, config: CalendarConfig
+    args: [String], store: any CalendarStore, calFilter: String?, config: CalendarConfig, clock: Clock = .system
 ) async throws -> String {
     _ = try parseCommand(
         Array(args.dropFirst()), shape: CalendarCommandShapes.today, wrapError: CalendarHandlerError.init
     )
-    let range = literalRange("today")
+    let range = literalRange("today", clock: clock)
     let ids = try await resolvedIdentifiers(calFilter: calFilter, config: config, store: store)
     let evts = try await store.fetchEvents(in: range.interval, calendarIdentifiers: ids)
     let hdr = dayHeaderFormatter.string(from: range.start)
@@ -38,12 +38,12 @@ public func handleToday(
 // MARK: - handleWeek
 
 public func handleWeek(
-    args: [String], store: any CalendarStore, calFilter: String?, config: CalendarConfig
+    args: [String], store: any CalendarStore, calFilter: String?, config: CalendarConfig, clock: Clock = .system
 ) async throws -> String {
     _ = try parseCommand(
         Array(args.dropFirst()), shape: CalendarCommandShapes.week, wrapError: CalendarHandlerError.init
     )
-    let range = literalRange("week")
+    let range = literalRange("week", clock: clock)
     let ids = try await resolvedIdentifiers(calFilter: calFilter, config: config, store: store)
     let evts = try await store.fetchEvents(in: range.interval, calendarIdentifiers: ids)
     if evts.isEmpty { return "No events this week" }
@@ -80,17 +80,18 @@ func resolvedIdentifiers(calFilter: String?, config: CalendarConfig, store: any 
 /// Resolves an optional bareDateRange string to a ParsedRange, defaulting to 30 days when
 /// absent. Throws, naming the string, when it's present but unparseable (FR-024) — never
 /// silently falls back to the default.
-func resolvedRange(_ rangeStr: String?) throws -> ParsedRange {
-    guard let rangeStr else { return literalRange("30d") }
-    return try parseRange(rangeStr)
+func resolvedRange(_ rangeStr: String?, clock: Clock) throws -> ParsedRange {
+    guard let rangeStr else { return literalRange("30d", clock: clock) }
+    return try parseRange(rangeStr, clock: clock, outlook: .ahead)
 }
 
 /// Parses a hardcoded range literal ("today", "week", "30d", "90d", …) that must always
 /// succeed — never user input. Crashes with a clear message if it doesn't, since that would
 /// mean the literal itself is wrong, not a runtime data problem worth a thrown error.
-func literalRange(_ s: String) -> ParsedRange {
+/// Calendar views look ahead, so just after midnight "today" is the calendar day.
+func literalRange(_ s: String, clock: Clock) -> ParsedRange {
     do {
-        return try parseRange(s)
+        return try parseRange(s, clock: clock, outlook: .ahead)
     } catch {
         preconditionFailure("'\(s)' is a hardcoded range literal and must always parse: \(error)")
     }

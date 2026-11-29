@@ -4,7 +4,7 @@ import Foundation
 import GetClearKit
 
 public func handleNext(
-    args: [String], store: any CalendarStore, calFilter: String?, config: CalendarConfig
+    args: [String], store: any CalendarStore, calFilter: String?, config: CalendarConfig, clock: Clock = .system
 ) async throws -> String {
     let parsed = try parseCommand(
         Array(args.dropFirst()), shape: CalendarCommandShapes.next, wrapError: CalendarHandlerError.init
@@ -18,9 +18,9 @@ public func handleNext(
     } else {
         n = 5
     }
-    let now = Date()
+    let now = clock.now
     let ids = try await resolvedIdentifiers(calFilter: calFilter, config: config, store: store)
-    let upcoming = try await store.fetchEvents(in: literalRange("90d").interval, calendarIdentifiers: ids)
+    let upcoming = try await store.fetchEvents(in: literalRange("90d", clock: clock).interval, calendarIdentifiers: ids)
         .filter { ($0.endDate ?? $0.startDate) > now }
         .prefix(n)
     if upcoming.isEmpty { return "No upcoming events in the next 90 days" }

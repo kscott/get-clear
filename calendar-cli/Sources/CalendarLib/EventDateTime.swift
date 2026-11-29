@@ -9,11 +9,14 @@ public struct EventDateTime {
     public let start: Date
     public let end: Date?
     public let isAllDay: Bool
+    /// True when the day could surprise the person, so the confirmation shows the specific date.
+    public let isSurprising: Bool
 
-    public init(start: Date, end: Date?, isAllDay: Bool) {
+    public init(start: Date, end: Date?, isAllDay: Bool, isSurprising: Bool = false) {
         self.start = start
         self.end = end
         self.isAllDay = isAllDay
+        self.isSurprising = isSurprising
     }
 }
 
@@ -26,14 +29,13 @@ public struct EventDateTime {
 ///   "monday at 2pm"         → timed event, 1-hour default duration
 ///   "2pm to 3pm"            → timed event today (no date prefix)
 ///
-/// The `relativeTo` parameter anchors all relative date calculations, making
-/// the function testable with a fixed reference date.
+/// The `clock` anchors all relative date calculations; tests pin it.
 private let timeTokenRegex = try! NSRegularExpression(
     pattern: #"\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b"#, options: .caseInsensitive
 )
 
-public func parseEventDateTime(_ input: String, relativeTo now: Date = Date()) -> EventDateTime? {
-    let cal = Calendar.current
+public func parseEventDateTime(_ input: String, clock: Clock) -> EventDateTime? {
+    let cal = clock.calendar
 
     let timeMatches = timeTokenRegex.matches(in: input, range: NSRange(input.startIndex..., in: input))
 
@@ -54,10 +56,10 @@ public func parseEventDateTime(_ input: String, relativeTo now: Date = Date()) -
         // All-day: parse the entire input as a date
         let trimmed = input.lowercased().trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty,
-              let date = parseSingleDate(trimmed, cal: cal, now: now) else { return nil }
-        let start = cal.startOfDay(for: date)
+              let day = resolveDay(trimmed, clock: clock, outlook: .ahead) else { return nil }
+        let start = day.date
         let end = cal.date(byAdding: DateComponents(day: 1, second: -1), to: start)
-        return EventDateTime(start: start, end: end, isAllDay: true)
+        return EventDateTime(start: start, end: end, isAllDay: true, isSurprising: day.isSurprising)
     }
 
     // Date part = everything before the first time token
@@ -66,13 +68,14 @@ public func parseEventDateTime(_ input: String, relativeTo now: Date = Date()) -
         .replacingOccurrences(of: #"\bat\b"#, with: "", options: .regularExpression)
         .trimmingCharacters(in: .whitespaces)
 
-    let baseDate: Date
+    let day: ResolvedDay
     if datePart.isEmpty {
-        baseDate = now
+        day = ResolvedDay(date: clock.calendarToday, isSurprising: false)
     } else {
-        guard let d = parseSingleDate(datePart.lowercased(), cal: cal, now: now) else { return nil }
-        baseDate = d
+        guard let resolved = resolveDay(datePart, clock: clock, outlook: .ahead) else { return nil }
+        day = resolved
     }
+    let baseDate = day.date
 
     guard let (startH, startM) = extractHourMinute(timeMatches[0]) else { return nil }
     var startComps = cal.dateComponents([.year, .month, .day], from: baseDate)
@@ -90,5 +93,5 @@ public func parseEventDateTime(_ input: String, relativeTo now: Date = Date()) -
         end = cal.date(byAdding: .hour, value: 1, to: start)
     }
 
-    return EventDateTime(start: start, end: end, isAllDay: false)
+    return EventDateTime(start: start, end: end, isAllDay: false, isSurprising: day.isSurprising)
 }
