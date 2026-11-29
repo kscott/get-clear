@@ -44,9 +44,12 @@ public enum RecapAggregator {
         calendars: (any CalendarStore)?,
         reminders: (any ReminderStore)?,
         calendarNames: [String]?,
+        clock: Clock = .system,
         baseDirectory: URL? = nil
     ) async -> RecapResult {
-        async let calendarEvents = fetchCalendarEvents(in: range, store: calendars, calendarNames: calendarNames)
+        async let calendarEvents = fetchCalendarEvents(
+            in: range, store: calendars, calendarNames: calendarNames, clock: clock
+        )
         async let completedReminders = fetchCompletedReminders(in: range, store: reminders)
 
         let (events, reminders) = await (calendarEvents, completedReminders)
@@ -75,13 +78,14 @@ public enum RecapAggregator {
     private static func fetchCalendarEvents(
         in range: ClosedRange<Date>,
         store: (any CalendarStore)?,
-        calendarNames: [String]?
+        calendarNames: [String]?,
+        clock: Clock
     ) async -> [EventItem] {
         guard let store, let calendars = try? await store.fetchCalendars() else { return [] }
         let ids = recapCalendarIDs(names: calendarNames, from: calendars)
         let interval = DateInterval(start: range.lowerBound, end: range.upperBound)
         guard let events = try? await store.fetchEvents(in: interval, calendarIdentifiers: ids) else { return [] }
-        return pastEvents(events, in: range, now: Date(), calendar: .current)
+        return pastEvents(events, in: range, now: clock.now, calendar: clock.calendar)
     }
 
     private static func fetchCompletedReminders(

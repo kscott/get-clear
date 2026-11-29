@@ -15,11 +15,12 @@ struct FindHandlerTests {
         }
     }
 
-    @Test("returns 'No events matching' when nothing matches")
+    @Test("says what it searched for and when, when nothing matches")
     func noEventsMatching() async throws {
         store.events = [makeEvent(title: "Team Sync")]
-        let out = try await handleFind(args: ["find", "lunch"], store: store, calFilter: nil, config: config)
-        #expect(out.contains("No events matching 'lunch'"))
+        let out = try await handleFind(args: ["find", "lunch", "next week"], store: store, calFilter: nil, config: config,
+                                       clock: pinnedClock(2026, 11, 28, 16))
+        #expect(out == "No events matching 'lunch' next week.")
     }
 
     @Test("returns event title when title matches query")

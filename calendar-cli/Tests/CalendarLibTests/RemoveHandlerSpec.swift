@@ -15,13 +15,14 @@ struct RemoveHandlerTests {
         }
     }
 
-    @Test("throws CalendarHandlerError when event is not found")
+    @Test("says no event matched the title, and over which days, when none is found")
     func throwsNotFound() async {
         store.events = []
         let err = await #expect(throws: CalendarHandlerError.self) {
-            try await handleRemove(args: ["remove", "Nonexistent"], store: store, calFilter: nil, config: config)
+            try await handleRemove(args: ["remove", "Planning"], store: store, calFilter: nil, config: config,
+                                   clock: pinnedClock(2026, 11, 28, 16))
         }
-        #expect(err?.description.contains("Not found") == true)
+        #expect(err?.description == "No event matching 'Planning' in the next 30 days.")
     }
 
     @Test("calls store.remove with the event identifier")

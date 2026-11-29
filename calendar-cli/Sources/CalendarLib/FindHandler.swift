@@ -15,6 +15,6 @@ public func handleFind(
     let ids = try await resolvedIdentifiers(calFilter: calFilter, config: config, store: store)
     let matches = try await store.fetchEvents(in: range.interval, calendarIdentifiers: ids)
         .filter { $0.title.lowercased().contains(lower) || ($0.notes?.lowercased().contains(lower) ?? false) }
-    if matches.isEmpty { return "No events matching '\(query)' in \(formatRangeDescription(range))" }
+    if matches.isEmpty { return "No events matching '\(query)' \(DateDisplay(clock: clock).range(range))." }
     return formatGrouped(matches)
 }

@@ -4,102 +4,63 @@ import Foundation
 public enum ActivityLogFormatter {
     // MARK: - Per-tool `what`
 
-    /// Format entries for a per-tool `<tool> what [range]` command.
-    ///
-    /// - Parameters:
-    ///   - entries: Entries to display (already filtered to the tool)
-    ///   - range: The parsed date range
-    ///   - rangeStr: Original range argument (e.g. "yesterday", "this week") for empty state messages
-    ///   - tool: Tool name for empty state messages (e.g. "reminders")
-    ///   - dateUsed: The actual date whose entries are shown — differs from today only when
-    ///               FR-018 has substituted a recent session from a prior day
-    public static func perToolWhat(
-        entries: [ActivityLogEntry],
-        range: ParsedRange,
-        rangeStr: String,
-        tool: String,
-        dateUsed: Date = Date()
-    ) -> String {
-        let cal = Calendar.current
-
-        if entries.isEmpty {
-            return emptyMessage(tool: tool, rangeStr: rangeStr)
-        }
-
-        if range.isSingleDay {
-            // Single-day: one block of entries, header only if not today (or FR-018 substituted)
-            let showHeader = !cal.isDateInToday(dateUsed)
-            return formatBlock(entries: entries, date: dateUsed, showHeader: showHeader, includeTool: false)
-        } else {
-            // Multi-day: group by calendar day, header for each day, footer with coverage stats
-            return formatMultiDay(entries: entries, range: range, includeTool: false)
-        }
+    /// Format a `<tool> what [range]` result. An empty result says what's missing, then when,
+    /// in friendly words unless the date could surprise (spec 019 FR-006).
+    public static func perToolWhat(_ result: ActivityResult, tool: String, display: DateDisplay) -> String {
+        guard !result.entries.isEmpty else { return emptyMessage(result, tool: tool, display: display) }
+        return format(result, includeTool: false, display: display)
     }
 
     // MARK: - Suite-level `get-clear what`
 
-    /// Format entries for the suite-level `get-clear what [range]` command.
-    ///
-    /// Same structure as per-tool but includes a tool column.
-    public static func suiteWhat(
-        entries: [ActivityLogEntry],
-        range: ParsedRange,
-        rangeStr: String,
-        dateUsed: Date = Date()
-    ) -> String {
-        let cal = Calendar.current
-
-        if entries.isEmpty {
-            return rangeStr == "today"
-                ? "Nothing recorded so far today."
-                : "Nothing recorded \(rangeStr)."
-        }
-
-        if range.isSingleDay {
-            let showHeader = !cal.isDateInToday(dateUsed)
-            return formatBlock(entries: entries, date: dateUsed, showHeader: showHeader, includeTool: true)
-        } else {
-            return formatMultiDay(entries: entries, range: range, includeTool: true)
-        }
+    /// Format a `get-clear what [range]` result: the same structure, with a tool column.
+    public static func suiteWhat(_ result: ActivityResult, display: DateDisplay) -> String {
+        guard !result.entries.isEmpty else { return emptyMessage(result, tool: nil, display: display) }
+        return format(result, includeTool: true, display: display)
     }
 
     // MARK: - Private helpers
 
-    private static func emptyMessage(tool: String, rangeStr: String) -> String {
-        if rangeStr == "today" {
-            "Nothing recorded in \(tool) today."
-        } else {
-            "Nothing recorded in \(tool) \(rangeStr)."
+    private static func emptyMessage(_ result: ActivityResult, tool: String?, display: DateDisplay) -> String {
+        if result.isCalendarToday {
+            return tool.map { "Nothing recorded in \($0) today." } ?? "Nothing recorded so far today."
         }
+        let scope = tool.map { "in \($0) " } ?? ""
+        return "Nothing recorded \(scope)\(display.range(result.range))."
+    }
+
+    private static func format(_ result: ActivityResult, includeTool: Bool, display: DateDisplay) -> String {
+        guard result.range.isSingleDay, let day = result.dayShown else {
+            return formatMultiDay(entries: result.entries, range: result.range, includeTool: includeTool, display: display)
+        }
+        // The calendar day needs no header. Any other day is named, as its date when the window
+        // moved it or the last-active-day fallback substituted it.
+        let substituted = !display.clock.calendar.isDate(day, inSameDayAs: result.range.start)
+        let header = result.isCalendarToday ? nil : display.header(day, specific: result.range.name == nil || substituted)
+        return formatBlock(entries: result.entries, header: header, includeTool: includeTool, display: display)
     }
 
     /// Format a single block of entries (one calendar day).
     private static func formatBlock(
-        entries: [ActivityLogEntry],
-        date: Date,
-        showHeader: Bool,
-        includeTool: Bool
+        entries: [ActivityLogEntry], header: String?, includeTool: Bool, display: DateDisplay
     ) -> String {
         var lines: [String] = []
-        if showHeader {
-            lines.append(dateHeader(for: date))
+        if let header {
+            lines.append(header)
             lines.append("")
         }
         for entry in entries {
-            lines.append(formatEntry(entry, includeTool: includeTool))
+            lines.append(formatEntry(entry, includeTool: includeTool, display: display))
         }
         return lines.joined(separator: "\n")
     }
 
     /// Format entries grouped by calendar day for multi-day ranges.
     private static func formatMultiDay(
-        entries: [ActivityLogEntry],
-        range: ParsedRange,
-        includeTool: Bool
+        entries: [ActivityLogEntry], range: ParsedRange, includeTool: Bool, display: DateDisplay
     ) -> String {
-        let cal = Calendar.current
+        let cal = display.clock.calendar
 
-        // Group entries by calendar day
         var byDay: [(Date, [ActivityLogEntry])] = []
         for entry in entries {
             let day = cal.startOfDay(for: entry.ts)
@@ -113,29 +74,32 @@ public enum ActivityLogFormatter {
         var lines: [String] = []
         for (index, (day, dayEntries)) in byDay.enumerated() {
             if index > 0 { lines.append("") }
-            lines.append(dateHeader(for: day))
+            lines.append(display.header(day))
             lines.append("")
             for entry in dayEntries {
-                lines.append(formatEntry(entry, includeTool: includeTool))
+                lines.append(formatEntry(entry, includeTool: includeTool, display: display))
             }
         }
 
-        // Footer: X of Y days recorded
-        let totalDays = cal.dateComponents([.day], from: cal.startOfDay(for: range.start),
-                                           to: cal.startOfDay(for: range.end)).day.map { $0 + 1 } ?? 1
-        let recordedDays = byDay.count
+        // Footer: X of Y days recorded. A look-back range extended past midnight (the night-owl
+        // window) still covers the days up to the one you're in, not the new calendar day.
+        let lastDay = cal.component(.hour, from: range.end) < Clock.nightOwlEndHour
+            ? cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: range.end)) ?? range.end
+            : cal.startOfDay(for: range.end)
+        let totalDays = cal.dateComponents([.day], from: cal.startOfDay(for: range.start), to: lastDay)
+            .day.map { $0 + 1 } ?? 1
         if totalDays > 1 {
             lines.append("")
-            lines.append("\(recordedDays) of \(totalDays) days recorded.")
+            lines.append("\(byDay.count) of \(totalDays) days recorded.")
         }
 
         return lines.joined(separator: "\n")
     }
 
     /// Format a single log entry as a display line.
-    private static func formatEntry(_ entry: ActivityLogEntry, includeTool: Bool) -> String {
-        let time = timeFormatter().string(from: entry.ts)
-        let paddedTime = String(repeating: " ", count: max(0, 7 - time.count)) + time
+    private static func formatEntry(_ entry: ActivityLogEntry, includeTool: Bool, display: DateDisplay) -> String {
+        let time = display.time(entry.ts)
+        let paddedTime = String(repeating: " ", count: max(0, 8 - time.count)) + time
         let paddedCmd = entry.cmd.padding(toLength: 6, withPad: " ", startingAt: 0)
 
         var parts = " \(paddedTime)  \(paddedCmd)"
@@ -148,20 +112,5 @@ public enum ActivityLogFormatter {
             parts += "  [\(container)]"
         }
         return parts
-    }
-
-    /// Format a date as "Tuesday March 18".
-    public static func dateHeader(for date: Date) -> String {
-        let fmt = DateFormatter()
-        fmt.dateFormat = "EEEE MMMM d"
-        return fmt.string(from: date)
-    }
-
-    private static func timeFormatter() -> DateFormatter {
-        let fmt = DateFormatter()
-        fmt.dateFormat = "h:mma"
-        fmt.amSymbol = "am"
-        fmt.pmSymbol = "pm"
-        return fmt
     }
 }

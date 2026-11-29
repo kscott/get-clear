@@ -25,14 +25,12 @@ public enum TimespanFormatter {
 
     // MARK: - Formatting
 
-    /// Formats a timespan as "9:00am → 4:45pm" (two entries) or "9:00am" (one entry).
-    /// Both timestamps are rounded to 15 minutes before formatting.
-    public static func format(first: Date, last: Date?) -> String {
-        let fmt = timeFormatter()
-        let startStr = fmt.string(from: roundTo15Minutes(first))
+    /// Formats a timespan as "9:00 AM → 4:45 PM" (two entries) or "9:00 AM" (one entry), in the
+    /// display's time form. Both timestamps are rounded to 15 minutes before formatting.
+    public static func format(first: Date, last: Date?, display: DateDisplay) -> String {
+        let startStr = display.time(roundTo15Minutes(first))
         if let last {
-            let endStr = fmt.string(from: roundTo15Minutes(last))
-            return "\(startStr) → \(endStr)"
+            return "\(startStr) → \(display.time(roundTo15Minutes(last)))"
         }
         return startStr
     }
@@ -45,15 +43,5 @@ public enum TimespanFormatter {
         let start = roundTo15Minutes(sorted.first!.ts)
         let end = sorted.count > 1 ? roundTo15Minutes(sorted.last!.ts) : nil
         return (start, end)
-    }
-
-    // MARK: - Private
-
-    private static func timeFormatter() -> DateFormatter {
-        let fmt = DateFormatter()
-        fmt.dateFormat = "h:mma"
-        fmt.amSymbol = "am"
-        fmt.pmSymbol = "pm"
-        return fmt
     }
 }

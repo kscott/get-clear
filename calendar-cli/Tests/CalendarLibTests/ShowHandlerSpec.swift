@@ -15,13 +15,24 @@ struct ShowHandlerTests {
         }
     }
 
-    @Test("throws CalendarHandlerError when event is not found")
+    @Test("says no event matched the title, and over which days, when none is found")
     func throwsNotFound() async {
         store.events = []
         let err = await #expect(throws: CalendarHandlerError.self) {
-            try await handleShow(args: ["show", "Nonexistent"], store: store, calFilter: nil, config: config)
+            try await handleShow(args: ["show", "Planning"], store: store, calFilter: nil, config: config,
+                                 clock: pinnedClock(2026, 11, 28, 16))
         }
-        #expect(err?.description.contains("Not found") == true)
+        #expect(err?.description == "No event matching 'Planning' in the next 30 days.")
+    }
+
+    @Test("names the day it searched when given one")
+    func notFoundOnADay() async {
+        store.events = []
+        let err = await #expect(throws: CalendarHandlerError.self) {
+            try await handleShow(args: ["show", "Planning", "friday"], store: store, calFilter: nil, config: config,
+                                 clock: pinnedClock(2026, 11, 28, 16))
+        }
+        #expect(err?.description == "No event matching 'Planning' Friday.")
     }
 
     @Test("returns event title in output when found")

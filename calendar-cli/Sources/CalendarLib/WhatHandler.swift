@@ -1,21 +1,10 @@
 // WhatHandler.swift
+// Handles the `calendar what` command — calendar activity from the log.
 
 import Foundation
 import GetClearKit
 
 public func handleWhat(args: [String], clock: Clock = .system) throws -> String {
-    let range = try parseRange(trailingArgs: args, default: "today", clock: clock, outlook: .back)
-    let rangeStr = args.count > 1 ? Array(args.dropFirst()).joined(separator: " ") : "today"
-    let isToday = rangeStr == "today"
-    var dateUsed = Date()
-    let entries: [ActivityLogEntry]
-    if isToday {
-        let result = ActivityLogReader.entriesForDisplay(in: range.start ... range.end)
-        entries = result.entries
-        dateUsed = result.dateUsed
-    } else {
-        entries = ActivityLogReader.entries(in: range.start ... range.end, tool: "calendar")
-    }
-    return ActivityLogFormatter.perToolWhat(entries: entries, range: range, rangeStr: rangeStr,
-                                            tool: "calendar", dateUsed: dateUsed)
+    let result = try ActivityQuery.resolve(trailingArgs: args, tool: "calendar", clock: clock)
+    return ActivityLogFormatter.perToolWhat(result, tool: "calendar", display: DateDisplay(clock: clock))
 }

@@ -16,7 +16,7 @@ public func handleList(
         throw CalendarHandlerError("provide a range (e.g. today, week, 7d, \"march 15 to march 20\")")
     }
     let range = try parseRange(rangeStr, clock: clock, outlook: .ahead)
-    return try await fetchAndFormat(store: store, calFilter: calFilter, config: config, range: range)
+    return try await fetchAndFormat(store: store, calFilter: calFilter, config: config, range: range, clock: clock)
 }
 
 // MARK: - handleToday
@@ -30,9 +30,8 @@ public func handleToday(
     let range = literalRange("today", clock: clock)
     let ids = try await resolvedIdentifiers(calFilter: calFilter, config: config, store: store)
     let evts = try await store.fetchEvents(in: range.interval, calendarIdentifiers: ids)
-    let hdr = dayHeaderFormatter.string(from: range.start)
-    if evts.isEmpty { return "\(hdr)\n  (nothing scheduled)" }
-    return formatFlat(evts, showHeader: true, header: hdr)
+    if evts.isEmpty { return "No events today." }
+    return formatFlat(evts, showHeader: true, header: DateDisplay(clock: clock).header(range.start))
 }
 
 // MARK: - handleWeek
@@ -46,20 +45,23 @@ public func handleWeek(
     let range = literalRange("week", clock: clock)
     let ids = try await resolvedIdentifiers(calFilter: calFilter, config: config, store: store)
     let evts = try await store.fetchEvents(in: range.interval, calendarIdentifiers: ids)
-    if evts.isEmpty { return "No events this week" }
+    if evts.isEmpty { return "No events this week." }
     return formatGrouped(evts)
 }
 
 // MARK: - Shared
 
+/// An empty result says what's missing, then when (spec 019 FR-006): "No events Friday.",
+/// "No events Nov 20 – Nov 28."
 private func fetchAndFormat(
-    store: any CalendarStore, calFilter: String?, config: CalendarConfig, range: ParsedRange
+    store: any CalendarStore, calFilter: String?, config: CalendarConfig, range: ParsedRange, clock: Clock
 ) async throws -> String {
     let ids = try await resolvedIdentifiers(calFilter: calFilter, config: config, store: store)
     let evts = try await store.fetchEvents(in: range.interval, calendarIdentifiers: ids)
-    if evts.isEmpty { return "No events — \(formatRangeDescription(range))" }
+    let display = DateDisplay(clock: clock)
+    if evts.isEmpty { return "No events \(display.range(range))." }
     if range.isSingleDay {
-        return formatFlat(evts, showHeader: true, header: dayHeaderFormatter.string(from: range.start))
+        return formatFlat(evts, showHeader: true, header: display.header(range.start, specific: range.name == nil))
     }
     return formatGrouped(evts)
 }

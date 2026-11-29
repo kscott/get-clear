@@ -105,8 +105,8 @@
   - rename the remaining parse helper so no `formatDate` name is left in MailLib
   - `handleFind` takes a clock
   - update `mail-cli/Tests/MailLibTests/MailFormatterSpec.swift` and `FindHandlerSpec.swift`
-- [ ] T014 [P] [US2] Update `Sources/GetClearKit/TimespanFormatter.swift` and `ActivityLogFormatter.swift`'s time and header helpers to use `DateDisplay.time` / `header`, and delete the `h:mma` and `EEEE MMMM d` formatters. Update `Tests/GetClearKitTests/TimespanFormatterSpec.swift`.
-- [ ] T015 [US2] Update `Sources/GetClear/RecapFormatter.swift` to render its dates and times through `DateDisplay`, and update its spec in `Tests/GetClearTests/` (create `RecapFormatterSpec.swift` if absent).
+- [X] T014 [P] [US2] *(Done with T017: both formatters use `DateDisplay`, and the old formatters are deleted.)* Update `Sources/GetClearKit/TimespanFormatter.swift` and `ActivityLogFormatter.swift`'s time and header helpers to use `DateDisplay.time` / `header`, and delete the `h:mma` and `EEEE MMMM d` formatters. Update `Tests/GetClearKitTests/TimespanFormatterSpec.swift`.
+- [X] T015 [US2] *(Done with T019.)* Update `Sources/GetClear/RecapFormatter.swift` to render its dates and times through `DateDisplay`, and update its spec in `Tests/GetClearTests/` (create `RecapFormatterSpec.swift` if absent).
 
 **Checkpoint**: US2 independently verifiable. A search of `*/Sources` finds `DateFormatter()` only for log file names, ISO, and wire formats.
 
@@ -117,7 +117,7 @@
 **Goal**: every FR-006 row exactly: what's missing, then when, with no typed text echoed. One `what` / `recap` preamble (#40).
 **Independent Test**: every row of the FR-006 table on a pinned clock.
 
-- [ ] T016 [US2b] Write `Tests/GetClearKitTests/ActivityQuerySpec.swift`, then create `Sources/GetClearKit/ActivityQuery.swift` per data-model.md:
+- [X] T016 [US2b] Write `Tests/GetClearKitTests/ActivityQuerySpec.swift`, then create `Sources/GetClearKit/ActivityQuery.swift` per data-model.md:
   - `ActivityQuery.resolve(rangeText:tool:clock:baseDirectory:)` with outlook `.back`
   - single-day results go through the FR-018 last-active-day fallback
   - `dayShown` is the day actually shown
@@ -125,24 +125,24 @@
   - the tool filter applies on every path (fixes the default-range `tool: nil` bug)
 
   Update `Sources/GetClearKit/ActivityLogReader.swift`: `entriesForDisplay` takes `tool` and `clock`, and returns the range's day (not `now`) when it finds entries. Spec covers: default range, explicit range, tool filter on the default range, the fallback, `dayShown`, using fixture log files in a temp directory.
-- [ ] T017 [US2b] Update `Sources/GetClearKit/ActivityLogFormatter.swift`:
+- [X] T017 [US2b] Update `Sources/GetClearKit/ActivityLogFormatter.swift`:
   - `perToolWhat` / `suiteWhat` take an `ActivityResult` and a `DateDisplay` instead of `rangeStr` / `dateUsed`
   - empty messages per FR-006 (`Nothing recorded so far today.`, `Nothing recorded Fri, Nov 27.`, `Nothing recorded in calendar Friday.`, `Nothing recorded Nov 20 – Nov 28.`)
   - headers per FR-007 (none for the calendar day; otherwise `header`)
   - every `rangeStr == "today"` check deleted
   - create `Tests/GetClearKitTests/ActivityLogFormatterSpec.swift` covering the `what` rows of FR-006 and the header rows of `contracts/date-display.md`
-- [ ] T018 [P] [US2b] Rewrite the five tool `what` handlers on `ActivityQuery` + `ActivityLogFormatter`, deleting the duplicated preamble, and update each `WhatHandlerSpec`:
+- [X] T018 [P] [US2b] Rewrite the five tool `what` handlers on `ActivityQuery` + `ActivityLogFormatter`, deleting the duplicated preamble, and update each `WhatHandlerSpec`:
   - `reminders-cli/Sources/RemindersLib/WhatHandler.swift`
   - `calendar-cli/Sources/CalendarLib/WhatHandler.swift`
   - `contacts-cli/Sources/ContactsLib/WhatHandler.swift`
   - `mail-cli/Sources/MailLib/WhatHandler.swift`
   - `text-cli/Sources/TextLib/WhatHandler.swift`
-- [ ] T019 [US2b] Rewrite `Sources/GetClear/WhatCommand.swift` and `RecapCommand.swift` on `ActivityQuery`:
+- [X] T019 [US2b] *(The recap-range helper landed as `ActivityResult.span(calendar:)` in GetClearKit, tested in `ActivityQuerySpec`; `RecapFormatterSpec` is new.)* Rewrite `Sources/GetClear/WhatCommand.swift` and `RecapCommand.swift` on `ActivityQuery`:
   - recap's `effectiveRange` / `isToday` / `isDateInToday` logic becomes `ActivityResult`
   - `RecapFormatter.swift` takes the result and gives the FR-006 recap rows (`Quiet so far. Ready for the next thing.`, `Nothing recorded last week.`)
   - `RecapAggregator.swift` takes the clock instead of `Date()`
   - update the GetClear specs
-- [ ] T020 [US2b] Update the calendar empty messages:
+- [X] T020 [US2b] *(The calendar `today` / `list` day headers moved to `DateDisplay` here too.)* Update the calendar empty messages:
   - `calendar-cli/Sources/CalendarLib/ListHandler.swift`: `No events today.`, `No events this week.`, `No events <range>.`; the `calendar today` empty case drops the header-plus-`(nothing scheduled)` form
   - `FindHandler.swift`: `No events matching '<q>' <range>.`
   - `ShowHandler.swift` / `RemoveHandler.swift`: `No event matching '<t>' <range>.`, with `in the next 30 days` for the default range (FR-008)

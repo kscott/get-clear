@@ -19,34 +19,14 @@ func handleRecap(args: [String], clock: Clock = .system) async throws {
     let parsed = try parseCommand(
         Array(args.dropFirst()), shape: GetClearCommandShapes.recap, wrapError: GetClearError.init
     )
-    let rangeStr = parsed.bareDateRange ?? "today"
-    let range = try parseRange(rangeStr, clock: clock, outlook: .back)
-    let isToday = rangeStr == "today"
-
-    // FR-018: early in the day there may be no log entries yet — show the last active day
-    // so recap isn't empty when the user hasn't done anything in the current session
-    var effectiveRange = range.start ... range.end
-    var dateUsed = range.start
-    if isToday {
-        let logResult = ActivityLogReader.entriesForDisplay(in: range.start ... range.end)
-        dateUsed = logResult.dateUsed
-        if !Calendar.current.isDateInToday(dateUsed) {
-            let cal = Calendar.current
-            let dayStart = cal.startOfDay(for: dateUsed)
-            // date(byAdding:) fails only on component overflow beyond Date's representable
-            // range — essentially never for "add 1 day" — but a real crash serves no one here,
-            // so fall back to the range already computed above instead of forcing it.
-            if let nextDayStart = cal.date(byAdding: .day, value: 1, to: dayStart) {
-                effectiveRange = dayStart ... nextDayStart.addingTimeInterval(-1)
-            }
-        }
-    }
-
+    // Looking back: just after midnight the default range is the day you're in, and the
+    // FR-018 fallback can substitute a recent session when that day has nothing yet.
+    let activity = try ActivityQuery.resolve(rangeText: parsed.bareDateRange, tool: nil, clock: clock)
     let calendars = try? await makeCalendarStore()
     let reminders = await makeReminderStore()
     let result = await RecapAggregator.fetch(
-        in: effectiveRange, calendars: calendars, reminders: reminders, calendarNames: config.recapCalendars
+        in: activity.span(calendar: clock.calendar), calendars: calendars, reminders: reminders,
+        calendarNames: config.recapCalendars, clock: clock
     )
-    print(formatRecap(result, range: range, rangeStr: rangeStr,
-                      isToday: isToday, dateUsed: dateUsed))
+    print(formatRecap(result, activity: activity, display: DateDisplay(clock: clock)))
 }

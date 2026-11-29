@@ -7,11 +7,12 @@ struct TodayHandlerTests {
     let store = SpyCalendarStore()
     let config = CalendarConfig.empty
 
-    @Test("returns day header and '(nothing scheduled)' when no events")
+    @Test("says what's missing, then when, when today is empty")
     func nothingScheduled() async throws {
         store.events = []
-        let out = try await handleToday(args: ["today"], store: store, calFilter: nil, config: config)
-        #expect(out.contains("(nothing scheduled)"))
+        let out = try await handleToday(args: ["today"], store: store, calFilter: nil, config: config,
+                                        clock: pinnedClock(2026, 11, 28, 16))
+        #expect(out == "No events today.")
     }
 
     @Test("returns event title when events are present")

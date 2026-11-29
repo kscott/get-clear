@@ -7,11 +7,12 @@ struct WeekHandlerTests {
     let store = SpyCalendarStore()
     let config = CalendarConfig.empty
 
-    @Test("returns 'No events this week' when store is empty")
+    @Test("says what's missing, then when, when the week is empty")
     func noEventsThisWeek() async throws {
         store.events = []
-        let out = try await handleWeek(args: ["week"], store: store, calFilter: nil, config: config)
-        #expect(out == "No events this week")
+        let out = try await handleWeek(args: ["week"], store: store, calFilter: nil, config: config,
+                                       clock: pinnedClock(2026, 11, 28, 16))
+        #expect(out == "No events this week.")
     }
 
     @Test("returns grouped output containing the event title")

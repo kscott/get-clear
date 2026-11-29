@@ -47,41 +47,34 @@ func formatRecapGroups(_ groups: [RecapGroup]) -> [String] {
     return lines
 }
 
-func formatRecap(
-    _ result: RecapResult,
-    range: ParsedRange,
-    rangeStr: String,
-    isToday: Bool,
-    dateUsed: Date
-) -> String {
-    let cal = Calendar.current
-    let fr018Active = isToday && !cal.isDateInToday(dateUsed)
-
+/// An empty recap says what's missing, then when (spec 019 FR-006). A single day is always
+/// headed, with the session's timespan; the header is the day's friendly word, or its date when
+/// the window moved it or the FR-018 fallback substituted it.
+func formatRecap(_ result: RecapResult, activity: ActivityResult, display: DateDisplay) -> String {
+    let range = activity.range
     if result.isEmpty {
-        if isToday, !fr018Active {
-            return "Quiet so far. Ready for the next thing."
-        } else {
-            return "Nothing recorded \(rangeStr)."
+        return activity.isCalendarToday
+            ? "Quiet so far. Ready for the next thing."
+            : "Nothing recorded \(display.range(range))."
+    }
+
+    if range.isSingleDay, let day = activity.dayShown {
+        let substituted = !display.clock.calendar.isDate(day, inSameDayAs: range.start)
+        var header = display.header(day, specific: range.name == nil || substituted)
+        if let ts = result.timespan {
+            header += " · \(TimespanFormatter.format(first: ts.start, last: ts.end, display: display))"
         }
+        return ([header, ""] + formatRecapGroups(result.groups)).joined(separator: "\n")
     }
 
-    if range.isSingleDay {
-        var lines: [String] = []
-        var header = ActivityLogFormatter.dateHeader(for: dateUsed)
-        if let ts = result.timespan { header += " · \(TimespanFormatter.format(first: ts.start, last: ts.end))" }
-        lines.append(header)
-        lines.append("")
-        lines += formatRecapGroups(result.groups)
-        return lines.joined(separator: "\n")
-    }
-
-    return formatMultiDayRecap(result.groups, cal: cal).joined(separator: "\n")
+    return formatMultiDayRecap(result.groups, display: display).joined(separator: "\n")
 }
 
 /// Groups recap items by calendar day (skipping empty days) and formats each day's block,
 /// separated by a blank line between days. Extracted from formatRecap to keep its cyclomatic
 /// complexity down — this is the multi-day-only branch.
-private func formatMultiDayRecap(_ groups: [RecapGroup], cal: Calendar) -> [String] {
+private func formatMultiDayRecap(_ groups: [RecapGroup], display: DateDisplay) -> [String] {
+    let cal = display.clock.calendar
     var days: [Date] = []
     var daySet = Set<Date>()
     func registerDay(_ d: Date) {
@@ -99,7 +92,7 @@ private func formatMultiDayRecap(_ groups: [RecapGroup], cal: Calendar) -> [Stri
     var lines: [String] = []
     for (i, day) in days.sorted().enumerated() {
         if i > 0 { lines.append("") }
-        lines.append(ActivityLogFormatter.dateHeader(for: day))
+        lines.append(display.header(day))
         lines.append("")
         lines += formatRecapGroups(dayGroups(from: groups, on: day, cal: cal))
     }

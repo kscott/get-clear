@@ -21,11 +21,28 @@ struct ListHandlerTests {
         }
     }
 
-    @Test("returns 'No events' message when store is empty")
+    @Test("a typed range that's empty is named by its dates")
+    func emptyTypedRange() async throws {
+        store.events = []
+        let out = try await handleList(args: ["list", "nov 20 to nov 28"], store: store, calFilter: nil, config: config,
+                                       clock: pinnedClock(2026, 11, 28, 16))
+        #expect(out == "No events Nov 20 – Nov 28.")
+    }
+
+    @Test("a range across years that's empty carries both years")
+    func emptyAcrossYears() async throws {
+        store.events = []
+        let out = try await handleList(args: ["list", "dec 20 to jan 5"], store: store, calFilter: nil, config: config,
+                                       clock: pinnedClock(2026, 11, 28, 16))
+        #expect(out == "No events Dec 20, 2026 – Jan 5, 2027.")
+    }
+
+    @Test("an empty N-day window says how far ahead it looked")
     func noEventsMessage() async throws {
         store.events = []
-        let out = try await handleList(args: ["list", "7d"], store: store, calFilter: nil, config: config)
-        #expect(out.contains("No events"))
+        let out = try await handleList(args: ["list", "7d"], store: store, calFilter: nil, config: config,
+                                       clock: pinnedClock(2026, 11, 28, 16))
+        #expect(out == "No events in the next 7 days.")
     }
 
     @Test("returns event title when events exist")

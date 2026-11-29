@@ -7,7 +7,8 @@
 import Foundation
 
 public struct DateDisplay: Sendable {
-    private let clock: Clock
+    /// The command's clock: its calendar groups days the same way the display words them.
+    public let clock: Clock
 
     public init(clock: Clock) {
         self.clock = clock
@@ -39,8 +40,8 @@ public struct DateDisplay: Sendable {
     }
 
     /// A day as a heading: the same words as `day`, starting with a capital.
-    public func header(_ date: Date) -> String {
-        let text = day(date)
+    public func header(_ date: Date, specific: Bool = false) -> String {
+        let text = day(date, specific: specific)
         return text.prefix(1).uppercased() + text.dropFirst()
     }
 

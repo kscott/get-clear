@@ -16,7 +16,7 @@ public func handleRemove(
     do {
         event = try await store.resolve(title: title, in: range.interval, calendarIdentifiers: ids)
     } catch let CalendarStoreError.notFound(t) {
-        throw CalendarHandlerError("Not found: \(t)")
+        throw CalendarHandlerError("No event matching '\(t)' \(DateDisplay(clock: clock).range(range)).")
     } catch let CalendarStoreError.ambiguous(matches) {
         return formatAmbiguous(matches, title: title, command: "remove")
     }

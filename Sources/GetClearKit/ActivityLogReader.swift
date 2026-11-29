@@ -66,19 +66,23 @@ public enum ActivityLogReader {
     /// callers should display it as a date header to make any substitution transparent.
     ///
     /// - Parameters:
-    ///   - range: The originally requested date range (typically today)
+    ///   - range: The originally requested date range (typically the day you're in)
+    ///   - tool: If non-nil, only that tool's entries, here and in the fallback
     ///   - now: Current time; injectable for testing (defaults to `Date()`)
     ///   - baseDirectory: Override for testing
     public static func entriesForDisplay(
         in range: ClosedRange<Date>,
+        tool: String? = nil,
         now: Date = Date(),
         baseDirectory: URL? = nil
     ) -> (entries: [ActivityLogEntry], dateUsed: Date) {
         let base = baseDirectory ?? defaultBaseDirectory
-        let result = entries(in: range, tool: nil, baseDirectory: base)
+        let result = entries(in: range, tool: tool, baseDirectory: base)
 
         if !result.isEmpty {
-            return (result, now)
+            // The range already starts at the caller's day; re-deriving it with the machine's
+            // calendar would shift it when the two time zones differ.
+            return (result, range.lowerBound)
         }
 
         // FR-018: today is empty — check for a recent session
@@ -106,6 +110,7 @@ public enum ActivityLogReader {
                     validTools.contains(entry.tool),
                     !entry.desc.isEmpty
                 else { continue }
+                if let filter = tool, entry.tool != filter { continue }
                 fileEntries.append(entry)
             }
 

@@ -12,6 +12,8 @@ private func makeDate(_ hour: Int, _ minute: Int) -> Date {
     cal.date(bySettingHour: hour, minute: minute, second: 0, of: Date())!
 }
 
+private let display = DateDisplay(clock: Clock(now: Date(), calendar: cal))
+
 @Suite("TimespanFormatter")
 struct TimespanFormatterTests {
     @Suite("15-minute rounding")
@@ -82,27 +84,27 @@ struct TimespanFormatterTests {
 
         @Test("range includes the start time")
         func rangeIncludesStart() {
-            #expect(TimespanFormatter.format(first: start, last: end).contains("9:00"))
+            #expect(TimespanFormatter.format(first: start, last: end, display: display).contains("9:00"))
         }
 
         @Test("range includes the end time")
         func rangeIncludesEnd() {
-            #expect(TimespanFormatter.format(first: start, last: end).contains("4:45"))
+            #expect(TimespanFormatter.format(first: start, last: end, display: display).contains("4:45"))
         }
 
         @Test("range includes an arrow separator")
         func rangeIncludesArrow() {
-            #expect(TimespanFormatter.format(first: start, last: end).contains("→"))
+            #expect(TimespanFormatter.format(first: start, last: end, display: display).contains("→"))
         }
 
         @Test("single entry shows only the start time")
         func singleEntryShowsStart() {
-            #expect(TimespanFormatter.format(first: start, last: nil).contains("9:00"))
+            #expect(TimespanFormatter.format(first: start, last: nil, display: display).contains("9:00"))
         }
 
         @Test("single entry has no arrow")
         func singleEntryNoArrow() {
-            #expect(!TimespanFormatter.format(first: start, last: nil).contains("→"))
+            #expect(!TimespanFormatter.format(first: start, last: nil, display: display).contains("→"))
         }
     }
 
