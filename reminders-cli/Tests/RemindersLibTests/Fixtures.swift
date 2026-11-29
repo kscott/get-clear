@@ -41,9 +41,11 @@ final class SpyStore: ReminderStore {
     var deletedIds: [String] = []
     var renamedItems: [(id: String, to: String)] = []
     var updatedItems: [(id: String, changes: ReminderChanges)] = []
+    var fetchListsCalls = 0
 
     func fetchLists() async throws -> [ReminderList] {
-        lists
+        fetchListsCalls += 1
+        return lists
     }
 
     func defaultList() async throws -> ReminderList {

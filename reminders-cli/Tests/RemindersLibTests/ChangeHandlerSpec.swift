@@ -9,6 +9,22 @@ import Testing
 struct ChangeHandlerTests {
     let store = SpyStore()
 
+    @Test("a due time already passed is refused and nothing is updated")
+    func refusedChangeWritesNothing() async {
+        store.items = [makeItem(identifier: "id-1", dueDateComponents: DateComponents(year: 2026, month: 11, day: 28, hour: 17))]
+        await #expect(throws: ReminderHandlerError.self) {
+            try await handleChange(args: ["change", "Pay rent", "due", "3pm"], store: store, clock: pinnedClock(2026, 11, 28, 16))
+        }
+        #expect(store.updatedItems.isEmpty)
+    }
+
+    @Test("a time alone on a future reminder keeps its day in the confirmation")
+    func timeOnlyKeepsDay() async throws {
+        store.items = [makeItem(identifier: "id-1", dueDateComponents: DateComponents(year: 2026, month: 12, day: 4))]
+        let out = try await handleChange(args: ["change", "Pay rent", "due", "3pm"], store: store, clock: pinnedClock(2026, 11, 28, 16))
+        #expect(out == "Updated \"Pay rent\": due → Friday at 3:00\u{202F}PM")
+    }
+
     @Test("returns the update confirmation with change descriptions")
     func returnsConfirmation() async throws {
         store.items = [makeItem(identifier: "id-1")]

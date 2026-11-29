@@ -3,10 +3,15 @@
 // Tests for ChangeCommand — parsePriority and parseReminderChanges.
 
 import Foundation
+import GetClearKit
 import RemindersLib
 import Testing
 
 private let noItem = ReminderItem(title: "Test", list: ReminderList(title: "Reminders"))
+
+/// Thursday, January 1, 2026 at noon: the April and May fixtures below are still ahead, so no
+/// change is refused as already passed.
+private let newYear = pinnedClock(2026, 1, 1)
 
 // MARK: parsePriority
 
@@ -103,7 +108,7 @@ struct ParseReminderChangesTests {
         func addsDueComponents() throws {
             var opts = ParsedOptions()
             opts.date = "2026-04-15"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             guard case let .added(comps) = changes.due else {
                 Issue.record("expected .added")
                 return
@@ -123,7 +128,7 @@ struct ParseReminderChangesTests {
             existing.day = 20
             let item = ReminderItem(title: "Test", list: ReminderList(title: "Reminders"),
                                     dueDateComponents: existing)
-            let changes = try parseReminderChanges(opts, existingItem: item)
+            let changes = try parseReminderChanges(opts, existingItem: item, clock: newYear)
             guard case let .replaced(from, to) = changes.due else {
                 Issue.record("expected .replaced")
                 return
@@ -136,7 +141,7 @@ struct ParseReminderChangesTests {
         func addsDueArrowDescription() throws {
             var opts = ParsedOptions()
             opts.date = "2026-04-15"
-            let changes = try parseReminderChanges(opts, existingItem: noItem)
+            let changes = try parseReminderChanges(opts, existingItem: noItem, clock: newYear)
             #expect(changes.descriptions.first?.hasPrefix("due →") == true)
         }
 
@@ -166,7 +171,7 @@ struct ParseReminderChangesTests {
             existing.day = 20
             let item = ReminderItem(title: "Test", list: ReminderList(title: "Reminders"),
                                     dueDateComponents: existing)
-            let changes = try parseReminderChanges(opts, existingItem: item)
+            let changes = try parseReminderChanges(opts, existingItem: item, clock: newYear)
             guard case let .replaced(_, comps) = changes.due else {
                 Issue.record("expected .replaced with merged components")
                 return
@@ -187,8 +192,68 @@ struct ParseReminderChangesTests {
             existing.day = 20
             let item = ReminderItem(title: "Test", list: ReminderList(title: "Reminders"),
                                     dueDateComponents: existing)
-            let changes = try parseReminderChanges(opts, existingItem: item)
+            let changes = try parseReminderChanges(opts, existingItem: item, clock: newYear)
             #expect(changes.descriptions.first?.hasPrefix("due →") == true)
+        }
+    }
+
+    @Suite("a time alone keeps the reminder's day and is refused once passed (Sat, Nov 28, 2026, 4pm)")
+    struct TimeOnlyChange {
+        let clock = pinnedClock(2026, 11, 28, 16)
+
+        private func item(due: DateComponents?) -> ReminderItem {
+            ReminderItem(title: "Call Dave", list: ReminderList(title: "Reminders"), dueDateComponents: due)
+        }
+
+        private func change(_ time: String, on due: DateComponents?) throws -> ReminderChanges {
+            var opts = ParsedOptions()
+            opts.date = time
+            return try parseReminderChanges(opts, existingItem: item(due: due), clock: clock)
+        }
+
+        private func refusal(_ time: String, on due: DateComponents?) -> String? {
+            do {
+                _ = try change(time, on: due)
+                return nil
+            } catch let error as ReminderHandlerError {
+                return error.message
+            } catch {
+                return "unexpected \(error)"
+            }
+        }
+
+        @Test("on a future day, the time moves and the day stays")
+        func futureDay() throws {
+            #expect(try change("3pm", on: DateComponents(year: 2026, month: 12, day: 4)).descriptions.first
+                == "due → Friday at 3:00\u{202F}PM")
+        }
+
+        @Test("on today, a later time is accepted")
+        func laterToday() throws {
+            #expect(try change("6pm", on: DateComponents(year: 2026, month: 11, day: 28, hour: 17)).descriptions.first
+                == "due → today at 6:00\u{202F}PM")
+        }
+
+        @Test("on today, a time already passed is refused")
+        func passedToday() {
+            #expect(refusal("3pm", on: DateComponents(year: 2026, month: 11, day: 28, hour: 17))
+                == #"3pm has already passed today. Use a later time, or "tomorrow 3pm"."#)
+        }
+
+        @Test("on an overdue reminder, changing only the time is refused, naming the full date")
+        func overdue() {
+            #expect(refusal("3pm", on: DateComponents(year: 2026, month: 11, day: 26))
+                == "Thu, Nov 26 at 3:00\u{202F}PM has already passed. Give a day too, like \"due friday 3pm\".")
+        }
+
+        @Test("with no due date, a time already passed today is refused")
+        func noDuePassed() {
+            #expect(refusal("3pm", on: nil) == #"3pm has already passed today. Use a later time, or "tomorrow 3pm"."#)
+        }
+
+        @Test("with no due date, a later time today is accepted")
+        func noDueLater() throws {
+            #expect(try change("6pm", on: nil).descriptions.first == "due → today at 6:00\u{202F}PM")
         }
     }
 

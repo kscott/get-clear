@@ -8,20 +8,24 @@ public func handleAdd(args: [String], store: any ReminderStore, clock: Clock = .
         Array(args.dropFirst()), shape: ReminderCommandShapes.add, wrapError: ReminderHandlerError.init
     )
     let title = parsed.identifiers[0]
-    let allLists = try await store.fetchLists()
     let opts = parseOptions(from: parsed)
-    let targetList: ReminderList = if let match = try resolvedList(named: parsed.values["list"], from: allLists) {
-        match
-    } else {
-        try await store.defaultList()
-    }
+    // Resolve and check the date before touching the store: a date already passed is refused
+    // without a round trip to Reminders (spec 019 FR-017).
     let parsedDate: ParsedDate?
     if opts.date.isEmpty {
         parsedDate = nil
     } else if let d = parseDate(opts.date, clock: clock) {
         parsedDate = d
+        try checkDueNotPassed(ProposedDue(date: d.date, hasTime: d.hasTime, timeText: d.timeText, dayFromReminder: false),
+                              clock: clock)
     } else {
         throw ReminderHandlerError("couldn't parse date: \(opts.date)")
+    }
+    let allLists = try await store.fetchLists()
+    let targetList: ReminderList = if let match = try resolvedList(named: parsed.values["list"], from: allLists) {
+        match
+    } else {
+        try await store.defaultList()
     }
     let recurrenceSpec: RecurrenceSpec? = try {
         guard !opts.recurrence.isEmpty else { return nil }

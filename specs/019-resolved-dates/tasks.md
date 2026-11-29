@@ -182,13 +182,13 @@
 **Goal**: every row of `contracts/refusals.md` and the FR-020a table. Nothing is written when a command is refused.
 **Independent Test**: those rows on a pinned 4:02pm Sat clock (and 12:30am for the after-midnight row). On refusal, the store spy records no write.
 
-- [ ] T024 [US4] Write `reminders-cli/Tests/RemindersLibTests/DueDateCheckSpec.swift`, then create `reminders-cli/Sources/RemindersLib/DueDateCheck.swift`:
+- [X] T024 [US4] *(`ProposedDue` dropped the planned `typedDay` field: the message rules needed only `dayFromReminder`.)* Write `reminders-cli/Tests/RemindersLibTests/DueDateCheckSpec.swift`, then create `reminders-cli/Sources/RemindersLib/DueDateCheck.swift`:
   - `struct ProposedDue` and `checkDueNotPassed(_:clock:) throws` per data-model.md
   - a timed due has passed if `date <= now`; a date-only due has passed if its day is before `calendarToday` (FR-020)
   - messages exactly per `contracts/refusals.md`, with the typed time echoed as typed, the full date and time when `dayFromReminder`, and no current time
   - throws `ReminderHandlerError`
-  - spec has one test per refusal row and one per accepted row- [ ] T025 [US4] Update `reminders-cli/Sources/RemindersLib/AddHandler.swift`: resolve the date and call `checkDueNotPassed` **before** `store.fetchLists()` (R9). Update `AddHandlerSpec`: each `reminders add` row of `contracts/refusals.md` throws the message, and the spy store records no `fetchLists` and no `add`. `today` (date only) is accepted.
-- [ ] T026 [US4] Update `reminders-cli/Sources/RemindersLib/ChangeHandler.swift` and `ReminderChangeParsing.swift`:
+  - spec has one test per refusal row and one per accepted row- [X] T025 [US4] Update `reminders-cli/Sources/RemindersLib/AddHandler.swift`: resolve the date and call `checkDueNotPassed` **before** `store.fetchLists()` (R9). Update `AddHandlerSpec`: each `reminders add` row of `contracts/refusals.md` throws the message, and the spy store records no `fetchLists` and no `add`. `today` (date only) is accepted.
+- [X] T026 [US4] Update `reminders-cli/Sources/RemindersLib/ChangeHandler.swift` and `ReminderChangeParsing.swift`:
   - the handler parses the date once and passes the `ParsedDate` into `parseReminderChanges` (no second `parseDate`, FR-023)
   - a time-only change merges onto the reminder's day (FR-020a); with no due date it uses today
   - the merged result goes through `checkDueNotPassed` before `store.update`
