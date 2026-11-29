@@ -360,3 +360,26 @@ struct LatestOccurrenceTests {
         ))
     }
 }
+
+@Suite("WeekdayNames")
+struct WeekdayNamesTests {
+    @Test("a name's number matches Calendar's, Sunday first")
+    func number() {
+        #expect(WeekdayNames.all.compactMap(WeekdayNames.number) == Array(1 ... 7))
+    }
+
+    @Test("a number names its weekday")
+    func name() {
+        #expect(WeekdayNames.name(2) == "monday")
+    }
+
+    @Test("a number outside 1–7 names nothing")
+    func outOfRange() {
+        #expect(WeekdayNames.name(8) == nil)
+    }
+
+    @Test("text that isn't a weekday name has no number")
+    func notAWeekday() {
+        #expect(WeekdayNames.number("mon") == nil)
+    }
+}

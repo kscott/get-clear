@@ -123,7 +123,7 @@ func parseDayPhrase(_ s: String, cal: Calendar) -> DayReference? {
     }
 
     let bare = lower.replacingOccurrences(of: #"^(?:next|this)\s+"#, with: "", options: .regularExpression)
-    if let num = weekdayNumbers[bare] { return .weekday(num) }
+    if let num = WeekdayNames.number(bare) { return .weekday(num) }
 
     let parts = lower.split(separator: " ").map(String.init)
     switch parts.count {
@@ -141,8 +141,23 @@ func parseDayPhrase(_ s: String, cal: Calendar) -> DayReference? {
 
 // MARK: - Forms
 
-private let weekdayNumbers = ["sunday": 1, "monday": 2, "tuesday": 3, "wednesday": 4,
-                              "thursday": 5, "friday": 6, "saturday": 7]
+/// The weekday names the suite reads, numbered as `Calendar` and EventKit number them (1 = Sunday).
+public enum WeekdayNames {
+    public static let all = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+
+    /// "monday" → 2; nil for anything that isn't a weekday name.
+    public static func number(_ name: String) -> Int? {
+        all.firstIndex(of: name).map { $0 + 1 }
+    }
+
+    /// 2 → "monday"; nil outside 1–7.
+    public static func name(_ number: Int) -> String? {
+        all.indices.contains(number - 1) ? all[number - 1] : nil
+    }
+
+    /// The names as regex alternatives: "sunday|monday|…".
+    public static let pattern = all.joined(separator: "|")
+}
 
 private let monthNumbers = ["january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6,
                             "july": 7, "august": 8, "september": 9, "october": 10, "november": 11, "december": 12,

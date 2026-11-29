@@ -13,6 +13,7 @@
 //                    (specific day number → monthly recurrence)
 
 import Foundation
+import GetClearKit
 
 public enum RecurrenceFrequency: Equatable, Codable, Sendable {
     case daily, weekly, monthly, yearly
@@ -48,12 +49,7 @@ public struct RecurrenceSpec: Equatable, Codable, Sendable {
     }
 }
 
-private let weekdayNums: [String: Int] = [
-    "sunday": 1, "monday": 2, "tuesday": 3, "wednesday": 4,
-    "thursday": 5, "friday": 6, "saturday": 7
-]
-private let weekdayPattern =
-    #"sunday|monday|tuesday|wednesday|thursday|friday|saturday"#
+private let weekdayPattern = WeekdayNames.pattern
 /// Patterns are hardcoded literals, never expected to fail to compile — try? (not try!) so a
 /// theoretical bad literal degrades to "never matches" instead of crashing the process.
 private let wordOrdinalRegex = try? NSRegularExpression(
@@ -73,7 +69,7 @@ private let wordOrdinals: [String: Int] = ["first": 1, "second": 2, "third": 3, 
 private let numOrdinals: [String: Int] = ["1st": 1, "2nd": 2, "3rd": 3, "4th": 4]
 
 /// Matches `regex` against `lower` and looks up its two capture groups (weekday, ordinal) in
-/// `weekdayNums`/`ordinals`. The groups can only be one of those dictionaries' literal
+/// `WeekdayNames`/`ordinals`. The groups can only be one of those dictionaries' literal
 /// alternatives — the regex that produced them embeds those exact words — so both lookups
 /// always succeed when the regex matches at all; returns nil otherwise, same as any non-match.
 private func matchOrdinalWeekday(
@@ -84,7 +80,7 @@ private func matchOrdinalWeekday(
     }
     let ord = (lower as NSString).substring(with: m.range(at: 1))
     let day = (lower as NSString).substring(with: m.range(at: 2))
-    guard let weekdayNum = weekdayNums[day], let weekNumber = ordinals[ord] else { return nil }
+    guard let weekdayNum = WeekdayNames.number(day), let weekNumber = ordinals[ord] else { return nil }
     return RecurrenceSpec(frequency: .monthly, interval: 1,
                           ordinalWeekday: .init(weekday: weekdayNum, weekNumber: weekNumber))
 }
@@ -174,7 +170,7 @@ public func describeRecurrenceRule(frequency: Int, interval: Int) -> String {
 public func describeRecurrence(_ spec: RecurrenceSpec) -> String {
     if let ow = spec.ordinalWeekday {
         let ordName = [1: "first", 2: "second", 3: "third", 4: "fourth", -1: "last"][ow.weekNumber] ?? "\(ow.weekNumber)th"
-        let dayName = ["", "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"][ow.weekday]
+        let dayName = WeekdayNames.name(ow.weekday) ?? "day \(ow.weekday)"
         return "repeat \(ordName) \(dayName) of the month"
     }
     if let day = spec.dayOfMonth {

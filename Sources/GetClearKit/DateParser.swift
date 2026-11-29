@@ -52,13 +52,13 @@ public func parseDate(_ input: String, clock: Clock, outlook: Outlook = .ahead) 
         date: date,
         hasTime: extracted.timePart != nil,
         hasDate: !dayPart.isEmpty,
-        timeText: extracted.timePart.map { $0.replacingOccurrences(of: #"^at\s+"#, with: "", options: .regularExpression) },
+        timeText: extracted.timePart,
         isSurprising: day.isSurprising
     )
 }
 
-/// The day text with any time phrase removed, the resolved hour/minute (defaulting to 9:00 when
-/// no time is present or parseable), and the raw matched time substring (nil when none found).
+/// The day text with any time phrase removed, the hour/minute (9:00 when no time is present),
+/// and the time as typed (nil when none found).
 private struct ExtractedTime {
     let dayPart: String
     let hour: Int
@@ -66,42 +66,13 @@ private struct ExtractedTime {
     let timePart: String?
 }
 
-/// Extracts an "at 5pm" / "14:30" style time from `s`.
+/// Takes the first time out of `s` ("at 5pm", "14:30"), leaving the day text.
 private func extractTimeComponents(from s: String) -> ExtractedTime {
-    let timePatterns = [
-        #"(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)"#,
-        #"(?:at\s+)?(\d{1,2}):(\d{2})$"#
-    ]
-
-    var dayPart = s
-    var timePart: String?
-
-    for pattern in timePatterns {
-        if let range = s.range(of: pattern, options: .regularExpression) {
-            timePart = String(s[range])
-            dayPart = s.replacingCharacters(in: range, with: "")
-                .trimmingCharacters(in: .whitespaces)
-                .replacingOccurrences(of: #"\bat\b,?"#, with: "", options: .regularExpression)
-                .trimmingCharacters(in: .whitespaces)
-            break
-        }
+    guard let time = timeMentions(in: s).first else {
+        return ExtractedTime(dayPart: s, hour: 9, minute: 0, timePart: nil)
     }
-
-    var hour = 9
-    var minute = 0
-    if let timePart {
-        let tp = timePart.replacingOccurrences(of: "at ", with: "")
-        if let numRegex = try? NSRegularExpression(pattern: #"(\d{1,2})(?::(\d{2}))?\s*(am|pm)?"#),
-           let match = numRegex.firstMatch(in: tp, range: NSRange(tp.startIndex..., in: tp))
-        {
-            let h = Int((tp as NSString).substring(with: match.range(at: 1))) ?? 9
-            let m = match.range(at: 2).location != NSNotFound
-                ? Int((tp as NSString).substring(with: match.range(at: 2))) ?? 0 : 0
-            let ampm = match.range(at: 3).location != NSNotFound
-                ? (tp as NSString).substring(with: match.range(at: 3)) : ""
-            hour = ampm == "pm" && h < 12 ? h + 12 : ampm == "am" && h == 12 ? 0 : h
-            minute = m
-        }
-    }
-    return ExtractedTime(dayPart: dayPart, hour: hour, minute: minute, timePart: timePart)
+    let dayPart = s.replacingCharacters(in: time.range, with: "")
+        .replacingOccurrences(of: #"\bat\b,?"#, with: "", options: .regularExpression)
+        .trimmingCharacters(in: .whitespaces)
+    return ExtractedTime(dayPart: dayPart, hour: time.hour, minute: time.minute, timePart: time.text)
 }

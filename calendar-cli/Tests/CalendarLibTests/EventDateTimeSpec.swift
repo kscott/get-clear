@@ -157,6 +157,12 @@ struct EventDateTimeTests {
             #expect(parseEventDateTime("today 9:30am to 11am", clock: clock).flatMap(\.end).map { hour($0) } == 11)
         }
 
+        @Test("a 24-hour time makes a timed event, as it does in reminders add (#212)")
+        func twentyFourHour() {
+            #expect(parseEventDateTime("friday 14:30", clock: clock).map { "\($0.isAllDay) \(hour($0.start)):\(minute($0.start))" }
+                == "false 14:30")
+        }
+
         @Test("'friday 2pm to 3pm' start is on January 16")
         func fridayStartOnJan16() {
             #expect(parseEventDateTime("friday 2pm to 3pm", clock: clock).map { day($0.start) } == 16)

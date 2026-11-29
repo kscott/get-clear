@@ -26,9 +26,10 @@ private func sameDay(_ a: Date, _ b: Date) -> Bool {
 
 @Suite("parseRange")
 struct RangeParserTests {
+    /// How each day form resolves is DayPhraseSpec's; these cover what a range adds to one day.
     @Suite("single days")
     struct SingleDays {
-        @Test("'today' is today")
+        @Test("a day phrase starts the range on that day")
         func today() throws {
             #expect(try range("today").start == midnight(2026, 11, 28))
         }
@@ -42,36 +43,6 @@ struct RangeParserTests {
         func endOfDay() throws {
             let comps = try cal.dateComponents([.hour, .minute, .second], from: range("today").end)
             #expect(comps == DateComponents(hour: 23, minute: 59, second: 59))
-        }
-
-        @Test("'next friday' resolves to the same date as 'friday'")
-        func nextFriday() throws {
-            #expect(try range("next friday").start == range("friday").start)
-        }
-
-        @Test("today's weekday name means next week — whoever means today says 'today'")
-        func todaysWeekday() throws {
-            #expect(try range("tuesday", nov3).start == midnight(2026, 11, 10))
-        }
-
-        @Test("a month and day already past this year is next year's")
-        func pastMonthDay() throws {
-            #expect(try range("november 2", nov3).start == midnight(2027, 11, 2))
-        }
-
-        @Test("a month and day that is today is today")
-        func todaysMonthDay() throws {
-            #expect(try range("nov 28").start == midnight(2026, 11, 28))
-        }
-
-        @Test("a month, day, and year is exactly that date, even in the past")
-        func monthDayYear() throws {
-            #expect(try range("november 2 2026", nov3).start == midnight(2026, 11, 2))
-        }
-
-        @Test("a US-style date with a year reads month first")
-        func usDate() throws {
-            #expect(try range("3/10/2027").start == midnight(2027, 3, 10))
         }
     }
 
