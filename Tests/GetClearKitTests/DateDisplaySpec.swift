@@ -133,4 +133,16 @@ struct DateDisplayTests {
             #expect(display.range(range(midnight(2026, 12, 4), midnight(2026, 12, 4), single: true)) == "Fri, Dec 4")
         }
     }
+
+    @Test("one display can format from many threads at once, as parallel tests do")
+    func sharedAcrossThreads() {
+        let fresh = DateDisplay(clock: pinnedClock(2026, 11, 28, 16))
+        let results = UnsafeMutableBufferPointer<Bool>.allocate(capacity: 200)
+        defer { results.deallocate() }
+        DispatchQueue.concurrentPerform(iterations: 200) { i in
+            let date = midnight(2026, 12, 1 + i % 28)
+            results[i] = !fresh.day(date, specific: true).isEmpty && !fresh.time(date).isEmpty
+        }
+        #expect(results.allSatisfy { $0 })
+    }
 }

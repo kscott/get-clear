@@ -6,11 +6,11 @@
 
 import Foundation
 
-public struct DateDisplay {
+public struct DateDisplay: Sendable {
     /// The command's clock: its calendar groups days the same way the display words them.
     public let clock: Clock
-    /// Built once per display, on first use: a list of a few hundred rows reuses six formatters
-    /// instead of building one or two per row.
+    /// Built once per display: a list of a few hundred rows reuses six formatters instead of
+    /// building one or two per row. Never changed after init, so a display is safe to share.
     private let formatters: Formatters
 
     public init(clock: Clock) {
@@ -93,31 +93,37 @@ public struct DateDisplay {
     }
 }
 
-/// The display's formatters, one per template, built when first asked for.
-private final class Formatters {
+/// The display's formatters, one per template, all built in init and never changed after.
+/// That is what makes sharing safe: DateFormatter formats safely from any thread, but a cache
+/// filled on first use is a data race, and parallel tests sharing one display crashed on it.
+private final class Formatters: @unchecked Sendable {
+    private static let templates = ["EEEMMMd", "EEEMMMdyyyy", "MMMd", "MMMdyyyy", "EEEE"]
+
+    let time: DateFormatter
+    private let byTemplate: [String: DateFormatter]
     private let calendar: Calendar
-    private var byTemplate: [String: DateFormatter] = [:]
 
     init(calendar: Calendar) {
         self.calendar = calendar
+        time = Self.make(calendar)
+        time.timeStyle = .short
+        time.dateStyle = .none
+        byTemplate = Dictionary(uniqueKeysWithValues: Self.templates.map { template in
+            let f = Self.make(calendar)
+            f.setLocalizedDateFormatFromTemplate(template)
+            return (template, f)
+        })
     }
 
-    lazy var time: DateFormatter = {
-        let f = make()
-        f.timeStyle = .short
-        f.dateStyle = .none
-        return f
-    }()
-
+    /// A template outside the list gets a fresh formatter, uncached, rather than mutating.
     func date(_ template: String) -> DateFormatter {
-        if let cached = byTemplate[template] { return cached }
-        let f = make()
+        if let built = byTemplate[template] { return built }
+        let f = Self.make(calendar)
         f.setLocalizedDateFormatFromTemplate(template)
-        byTemplate[template] = f
         return f
     }
 
-    private func make() -> DateFormatter {
+    private static func make(_ calendar: Calendar) -> DateFormatter {
         let f = DateFormatter()
         f.calendar = calendar
         f.locale = calendar.locale ?? .current
