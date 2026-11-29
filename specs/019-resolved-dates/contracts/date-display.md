@@ -1,6 +1,6 @@
 # Contract: Date Display
 
-Exact output strings. Clock: Sat, Nov 28, 2026, 4pm, `en_US`, 12-hour, unless stated. FR-005 (confirmations) and FR-006 (empty results) in `spec.md` are part of this contract; the rows below add the lines the spec only describes.
+Exact output strings. Clock: Sat, Nov 28, 2026, 4pm, `en_US`, 12-hour, unless stated. In every 12-hour time below, the space before `AM` / `PM` is the system's narrow no-break space (U+202F), kept on purpose (Ken). FR-005 (confirmations) and FR-006 (empty results) in `spec.md` are part of this contract; the rows below add the lines the spec only describes.
 
 ## `DateDisplay` primitives
 

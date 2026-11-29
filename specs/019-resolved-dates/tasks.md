@@ -60,7 +60,7 @@
   - `Sources/GetClear/{WhatCommand,RecapCommand}.swift`
   - `ListHandler.swift`'s `literalRange` / `resolvedRange` take the clock
   - pin the clock in every spec that passed relative words against the real clock: `reminders-cli/Tests/RemindersLibTests/AddHandlerSpec.swift`, `calendar-cli/Tests/CalendarLibTests/AddHandlerSpec.swift`, `ListHandlerSpec`, `WeekHandlerSpec`, `FindHandlerSpec`, `ShowHandlerSpec`, `RemoveHandlerSpec`, `NextHandlerSpec`, `EventDateTimeSpec`, `Tests/GetClearKitTests/ActivityLogSpec.swift`
-- [ ] T007 Write `Tests/GetClearKitTests/DateDisplaySpec.swift`, then create `Sources/GetClearKit/DateDisplay.swift` per data-model.md:
+- [X] T007 Write `Tests/GetClearKitTests/DateDisplaySpec.swift`, then create `Sources/GetClearKit/DateDisplay.swift` per data-model.md:
   - `day(_:specific:)`, `dayAndTime(_:hasTime:specific:)`, `time(_:)`, `range(_:)`, `header(_:)`
   - the specific form via `setLocalizedDateFormatFromTemplate("EEEMMMd")`, or `"EEEMMMdyyyy"` when the year differs from `clock.calendarToday`'s
   - time via `timeStyle = .short` in the clock calendar's locale
