@@ -20,17 +20,13 @@ func handleUpdate(args: [String]) async throws {
         exit(0)
     }
 
-    let latest: LatestRelease
-    if let cached = UpdateChecker.cachedLatest(), Date().timeIntervalSince(cached.checked) < 3600 {
-        latest = cached.release
-    } else {
-        print("Checking for latest version...")
-        guard let fresh = UpdateChecker.fetchLatestRelease(userAgent: "get-clear/\(builtVersion)") else {
-            throw GetClearError("Could not reach GitHub. Check your connection and try again.")
-        }
-        UpdateChecker.writeCache(fresh)
-        latest = fresh
+    // Always fresh: the hour-long cache keeps the background check on every command cheap, but
+    // an update the user asked for must see a release published minutes ago (#213).
+    print("Checking for latest version...")
+    guard let latest = UpdateChecker.fetchLatestRelease(userAgent: "get-clear/\(builtVersion)") else {
+        throw GetClearError("Could not reach GitHub. Check your connection and try again.")
     }
+    UpdateChecker.writeCache(latest)
     guard let pkgURL = URL(string: latest.pkgURL) else {
         throw GetClearError("Malformed download URL from GitHub: \(latest.pkgURL)")
     }
